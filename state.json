@@ -3,7 +3,8 @@
     "kids_01",
     "pets_01",
     "kids_11",
-    "pets_12"
+    "pets_12",
+    "pets_07"
   ],
   "rss_items": {
     "Kids": [
@@ -37,6 +38,20 @@
       }
     ],
     "Pets": [
+      {
+        "pin_uid": "2026-12-31_pets_07_1",
+        "product_id": "pets_07",
+        "board": "Pets",
+        "title": "LickiMat Classic Soother Slow Feeder Treat Mat",
+        "description": "Spread yogurt, pumpkin, or peanut butter across the LickiMat Soother to keep dogs happily occupied. Repetitive licking naturally calms pets and slows down treat time.\n\n#ad #affiliate — As an Amazon Associate, I earn from qualifying purchases.\n#lickimat #dogenrichment #calmdog #dogtreats #amazonpetfinds #dailysmartfinds",
+        "page_rel": "p/2026-12-31_pets_07_1.html",
+        "page_url": "https://amazpin116.github.io/p/2026-12-31_pets_07_1.html",
+        "image_rel": "pins/2026-12-31_pets_07_1.png",
+        "image_url": "https://amazpin116.github.io/pins/2026-12-31_pets_07_1.png",
+        "image_bytes": 849776,
+        "pub_date_rfc": "Thu, 31 Dec 2026 18:22:28 +0000",
+        "created_iso": "2026-12-31T18:22:28.243333+00:00"
+      },
       {
         "pin_uid": "2026-12-31_pets_12_2",
         "product_id": "pets_12",
