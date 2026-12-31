@@ -7,11 +7,12 @@ on:
   workflow_dispatch:
     inputs:
       mode:
-        description: 'Run mode (daily respects random Mon-Fri off-day; force publishes immediately)'
+        description: 'Run mode (repair fixes folders & posters; daily/force publishes new pins)'
         required: true
-        default: 'force'
+        default: 'repair'
         type: choice
         options:
+          - repair
           - force
           - daily
 
@@ -38,14 +39,54 @@ jobs:
       - name: Install Python dependencies
         run: pip install -q -r requirements.txt
 
-      - name: Generate Modern Poster Pins, LTX Video Ad & Update RSS Feeds
+      - name: Auto-Fix Folders, Re-Render Posters & Update RSS Feeds
         env:
           HF_TOKENS: ${{ secrets.HF_TOKENS }}
           LTX_ENABLED: ${{ vars.LTX_ENABLED || 'true' }}
           LTX_SPACE_ID: ${{ vars.LTX_SPACE_ID || 'Lightricks/ltx-video-distilled' }}
         run: |
+          mkdir -p assets/products assets/products_in_use pins p
+          for f in kids_*.jpg pets_*.jpg; do
+            [ -e "$f" ] || continue
+            case "$f" in
+              *" ("*")".jpg)
+                clean="${f%% (*}.jpg"
+                mv -f "$f" "assets/products_in_use/$clean"
+                ;;
+              *)
+                mv -f "$f" "assets/products/$f"
+                ;;
+            esac
+          done
+          mv -f 2026-12-31_*.png pins/ 2>/dev/null || true
+          mv -f 2026-12-31_*.html p/ 2>/dev/null || true
+
+          python - << 'EOF'
+          import json, pathlib
+          import pinterest_automation as pa
+          import rss_publisher as rp
+
+          state = json.loads(pathlib.Path("state.json").read_text(encoding="utf-8"))
+          prods = {p["id"]: p for p in json.loads(pathlib.Path("products.json").read_text(encoding="utf-8"))}
+          for board, items in state.get("rss_items", {}).items():
+              for it in items:
+                  p = prods.get(it["product_id"])
+                  if p:
+                      out_img = pathlib.Path(it["image_rel"])
+                      pa.render_pin_image(p, out_img)
+                      it["image_bytes"] = out_img.stat().st_size
+                      rp.render_product_page(p, it["pin_uid"], it["image_rel"])
+          rp.write_rss_feed("Kids", state["rss_items"].get("Kids", []), pathlib.Path("feed_kids.xml"))
+          rp.write_rss_feed("Pets", state["rss_items"].get("Pets", []), pathlib.Path("feed_pets.xml"))
+          rp.write_index_html(state["rss_items"])
+          pathlib.Path("state.json").write_text(json.dumps(state, indent=2, ensure_ascii=False), encoding="utf-8")
+          print("Repaired all posters, pages, and RSS feeds.")
+          EOF
+
           MODE="${{ github.event.inputs.mode || 'daily' }}"
-          python rss_publisher.py --mode "$MODE"
+          if [ "$MODE" != "repair" ]; then
+            python rss_publisher.py --mode "$MODE"
+          fi
 
       - name: Upload LTX Video Ad Artifact (for Pinterest Native Scheduler)
         if: always()
@@ -60,7 +101,7 @@ jobs:
           rm -rf video_out
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
-          git add index.html privacy.html feed_kids.xml feed_pets.xml state.json pins/ p/
+          git add -A
           if ! git diff --cached --quiet; then
             git commit -m "Auto-publish Pinterest RSS pins ($(date -u +'%Y-%m-%d'))"
             git push
