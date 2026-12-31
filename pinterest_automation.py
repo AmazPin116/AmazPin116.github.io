@@ -164,89 +164,451 @@ def get_theme(board: str) -> Dict[str, Any]:
     }
 
 
+# ==============================================================================
+# UPGRADED VIRAL COMMERCIAL POSTER-AD ENGINE (4 AGENCY STYLES + AUTO CUTOUT)
+# ==============================================================================
+import math
+from collections import deque
+
+try:
+    import numpy as np
+except ImportError:
+    np = None
+
+COMMERCIAL_PALETTES = {
+    "Kids": [
+        # Terracotta & Warm Cream (Split Editorial / Cookies vibe)
+        {"dark": (188, 75, 42), "light": (253, 245, 234), "mid": (224, 108, 67), "accent": (188, 75, 42), "glow": (255, 190, 140), "text_on_light": (52, 28, 18), "text_on_dark": (255, 248, 240)},
+        # Espresso Coral & Sand (Curved Studio / Iced Coffee vibe)
+        {"dark": (72, 42, 34), "light": (244, 233, 220), "mid": (228, 92, 54), "accent": (214, 76, 44), "glow": (255, 175, 130), "text_on_light": (58, 34, 26), "text_on_dark": (252, 242, 230)},
+        # Royal Cobalt & Sunshine Cream (Radial Glow)
+        {"dark": (24, 52, 112), "light": (244, 247, 255), "mid": (46, 106, 214), "accent": (245, 128, 42), "glow": (120, 180, 255), "text_on_light": (22, 38, 76), "text_on_dark": (255, 255, 255)},
+        # Berry Plum & Soft Blush (Dark Luxe)
+        {"dark": (78, 28, 66), "light": (252, 240, 246), "mid": (156, 52, 118), "accent": (226, 78, 112), "glow": (245, 152, 200), "text_on_light": (64, 22, 52), "text_on_dark": (255, 246, 252)},
+    ],
+    "Pets": [
+        # Deep Forest & Fresh Mint (Radial Glow / Mojito vibe)
+        {"dark": (16, 74, 52), "light": (240, 250, 244), "mid": (38, 148, 98), "accent": (18, 116, 82), "glow": (122, 235, 168), "text_on_light": (16, 58, 42), "text_on_dark": (244, 255, 248)},
+        # Warm Espresso & Oat Sand (Curved Studio / Coffee vibe)
+        {"dark": (66, 44, 34), "light": (242, 234, 222), "mid": (132, 88, 62), "accent": (66, 44, 34), "glow": (235, 198, 154), "text_on_light": (52, 34, 26), "text_on_dark": (252, 246, 238)},
+        # Deep Teal & Ivory (Split Editorial)
+        {"dark": (18, 86, 98), "light": (242, 249, 250), "mid": (34, 140, 154), "accent": (18, 86, 98), "glow": (126, 222, 232), "text_on_light": (16, 56, 66), "text_on_dark": (245, 253, 255)},
+        # Charcoal Olive & Warm Linen (Dark Luxe)
+        {"dark": (38, 52, 40), "light": (246, 245, 236), "mid": (92, 128, 86), "accent": (212, 116, 42), "glow": (175, 212, 152), "text_on_light": (34, 46, 36), "text_on_dark": (252, 250, 244)},
+    ],
+}
+
+
+def extract_product_cutout(img_path: Path, max_w: int, max_h: int) -> Tuple[Image.Image, bool]:
+    """
+    Smart studio background remover:
+    - If product photo has a clean white/light studio background (most Amazon photos),
+      flood-fills from all 4 borders to remove the background cleanly with feathered alpha.
+    - If it's a full lifestyle photo, returns a sleek rounded editorial card with white rim.
+    Returns (RGBA Image, is_cutout).
+    """
+    im = Image.open(img_path).convert("RGBA")
+    if np is not None:
+        arr = np.array(im)
+        h, w, _ = arr.shape
+        rgb = arr[:, :, :3].astype(np.int16)
+        corners = np.array([rgb[2, 2], rgb[2, w - 3], rgb[h - 3, 2], rgb[h - 3, w - 3]])
+        is_white_studio = float(corners.mean()) > 232.0 and float(corners.min()) > 210.0
+
+        if is_white_studio:
+            # Candidate background pixels: bright & low-saturation
+            max_ch = rgb.max(axis=2)
+            min_ch = rgb.min(axis=2)
+            lum = (rgb[:, :, 0] * 0.299 + rgb[:, :, 1] * 0.587 + rgb[:, :, 2] * 0.114)
+            sat = max_ch - min_ch
+            bg_cand = (lum > 236) & (sat < 26)
+
+            visited = np.zeros((h, w), dtype=bool)
+            q = deque()
+            for x in range(w):
+                if bg_cand[0, x]:
+                    visited[0, x] = True
+                    q.append((0, x))
+                if bg_cand[h - 1, x]:
+                    visited[h - 1, x] = True
+                    q.append((h - 1, x))
+            for y in range(h):
+                if bg_cand[y, 0] and not visited[y, 0]:
+                    visited[y, 0] = True
+                    q.append((y, 0))
+                if bg_cand[y, w - 1] and not visited[y, w - 1]:
+                    visited[y, w - 1] = True
+                    q.append((y, w - 1))
+
+            while q:
+                cy, cx = q.popleft()
+                for ny, nx in ((cy - 1, cx), (cy + 1, cx), (cy, cx - 1), (cy, cx + 1)):
+                    if 0 <= ny < h and 0 <= nx < w and not visited[ny, nx] and bg_cand[ny, nx]:
+                        visited[ny, nx] = True
+                        q.append((ny, nx))
+
+            alpha = np.where(visited, 0, 255).astype(np.uint8)
+            alpha_img = Image.fromarray(alpha, mode="L").filter(ImageFilter.GaussianBlur(radius=1.0))
+            arr[:, :, 3] = np.array(alpha_img)
+            cutout = Image.fromarray(arr, mode="RGBA")
+            bbox = cutout.getbbox()
+            if bbox:
+                cutout = cutout.crop(bbox)
+            cutout.thumbnail((max_w, max_h), Image.Resampling.LANCZOS)
+            return cutout, True
+
+    # Lifestyle photo fallback: crisp rounded editorial frame with subtle white border
+    im.thumbnail((max_w - 24, max_h - 24), Image.Resampling.LANCZOS)
+    framed = Image.new("RGBA", (im.width + 20, im.height + 20), (0, 0, 0, 0))
+    fdraw = ImageDraw.Draw(framed)
+    fdraw.rounded_rectangle([0, 0, framed.width - 1, framed.height - 1], radius=34, fill=(255, 255, 255, 245))
+    mask = Image.new("L", im.size, 0)
+    ImageDraw.Draw(mask).rounded_rectangle([0, 0, im.width, im.height], radius=26, fill=255)
+    framed.paste(im, (10, 10), mask)
+    return framed, False
+
+
+def paste_floating_product(canvas: Image.Image, prod: Image.Image, cx: int, cy: int, add_ground_shadow: bool = True) -> None:
+    """Pastes a floating cutout/framed product with realistic 3D contact shadow + soft ambient shadow."""
+    W, H = canvas.size
+    pw, ph = prod.size
+    px = cx - pw // 2
+    py = cy - ph // 2
+
+    if add_ground_shadow:
+        g_shadow = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+        gdraw = ImageDraw.Draw(g_shadow)
+        sw = int(pw * 0.72)
+        sh = max(34, int(ph * 0.085))
+        gx0 = cx - sw // 2
+        gy0 = py + ph - int(sh * 0.35)
+        gdraw.ellipse([gx0, gy0, gx0 + sw, gy0 + sh], fill=(0, 0, 0, 105))
+        g_shadow = g_shadow.filter(ImageFilter.GaussianBlur(radius=24))
+        canvas.alpha_composite(g_shadow)
+
+    # Soft directional drop shadow matching product silhouette
+    alpha_ch = prod.split()[3]
+    sil = Image.new("RGBA", prod.size, (0, 0, 0, 72))
+    sil.putalpha(alpha_ch.point(lambda p: int(p * 0.34)))
+    drop_layer = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+    drop_layer.paste(sil, (px + 10, py + 22), sil)
+    drop_layer = drop_layer.filter(ImageFilter.GaussianBlur(radius=18))
+    canvas.alpha_composite(drop_layer)
+
+    # Paste crisp hero product
+    canvas.alpha_composite(prod, (px, py))
+
+
+def make_radial_glow_bg(W: int, H: int, center_rgb: Tuple[int, int, int], edge_rgb: Tuple[int, int, int], cy_ratio: float = 0.48) -> Image.Image:
+    if np is not None:
+        yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
+        cx, cy = W * 0.5, H * cy_ratio
+        dist = np.sqrt(((xx - cx) / (W * 0.65)) ** 2 + ((yy - cy) / (H * 0.52)) ** 2)
+        t = np.clip(dist, 0.0, 1.0) ** 1.35
+        c0 = np.array(center_rgb, dtype=np.float32)
+        c1 = np.array(edge_rgb, dtype=np.float32)
+        img_arr = (c0 * (1.0 - t[:, :, None]) + c1 * t[:, :, None]).astype(np.uint8)
+        return Image.fromarray(img_arr, mode="RGB").convert("RGBA")
+    return make_vertical_gradient(W, H, center_rgb, edge_rgb).convert("RGBA")
+
+
+def draw_studio_sparkles(canvas: Image.Image, color: Tuple[int, int, int], seed: int, count: int = 24) -> None:
+    """Adds subtle floating bokeh circles and crisp light specks like commercial studio ads."""
+    W, H = canvas.size
+    rng = random.Random(seed)
+    bokeh = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+    bdraw = ImageDraw.Draw(bokeh)
+    for _ in range(count // 2):
+        r = rng.randint(14, 58)
+        x = rng.randint(40, W - 40)
+        y = rng.randint(240, H - 320)
+        a = rng.randint(22, 62)
+        bdraw.ellipse([x - r, y - r, x + r, y + r], fill=(color[0], color[1], color[2], a))
+    bokeh = bokeh.filter(ImageFilter.GaussianBlur(radius=14))
+    canvas.alpha_composite(bokeh)
+
+    specks = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+    sdraw = ImageDraw.Draw(specks)
+    for _ in range(count):
+        r = rng.randint(3, 8)
+        x = rng.randint(60, W - 60)
+        y = rng.randint(260, H - 340)
+        a = rng.randint(90, 190)
+        sdraw.ellipse([x - r, y - r, x + r, y + r], fill=(255, 255, 255, a))
+    canvas.alpha_composite(specks)
+
+
+def draw_cta_pill(canvas: Image.Image, box: List[int], bg_rgb: Tuple[int, int, int], text_rgb: Tuple[int, int, int], label: str = "SHOP ON AMAZON  ->") -> None:
+    W, H = canvas.size
+    sh = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+    ImageDraw.Draw(sh).rounded_rectangle([box[0], box[1] + 8, box[2], box[3] + 8], radius=44, fill=(0, 0, 0, 68))
+    sh = sh.filter(ImageFilter.GaussianBlur(radius=12))
+    canvas.alpha_composite(sh)
+    draw = ImageDraw.Draw(canvas)
+    rad = (box[3] - box[1]) // 2
+    draw.rounded_rectangle(box, radius=rad, fill=bg_rgb)
+    f = get_font(32, bold=True)
+    draw.text(((box[0] + box[2]) // 2, (box[1] + box[3]) // 2), label, fill=text_rgb, font=f, anchor="mm")
+
+
 def render_pin_image(product: Dict[str, Any], out_path: Path) -> Path:
-    """Renders a modern, high-converting 1000x1500 (2:3) Pinterest Poster Ad."""
+    """
+    Renders a viral, agency-grade 1000x1500 (2:3) Commercial Product Poster Ad.
+    - Supports optional custom AI/Photoshop poster override at assets/posters/<id>.png
+    - Otherwise auto-removes white studio backgrounds and rotates across 4 high-converting layouts:
+      0: SPLIT_EDITORIAL  (50/50 vertical split-color + giant inverted typography + floating product)
+      1: CURVED_STUDIO    (sweeping organic two-tone curve + layered outline typography + floating product)
+      2: RADIAL_GLOW      (vibrant spotlight glow + dynamic bokeh/sparkles + floating product)
+      3: DARK_LUXE        (rich dark studio vignette + giant watermark type + glowing halo)
+    """
+    # Optional manual/AI poster override
+    custom_poster = ROOT / "assets" / "posters" / f"{product.get('id', '')}.png"
+    if custom_poster.exists() and custom_poster.is_file():
+        im = Image.open(custom_poster).convert("RGB")
+        if im.size != (1000, 1500):
+            im = im.resize((1000, 1500), Image.Resampling.LANCZOS)
+        out_path.parent.mkdir(parents=True, exist_ok=True)
+        im.save(out_path, format="PNG", optimize=True)
+        return out_path
+
     W, H = 1000, 1500
-    theme = get_theme(product.get("board", "Kids"))
-
-    bg = make_vertical_gradient(W, H, theme["top_bg"], theme["bot_bg"]).convert("RGBA")
-    overlay = Image.new("RGBA", (W, H), (0, 0, 0, 0))
-    odraw = ImageDraw.Draw(overlay)
-    odraw.ellipse([-140, -120, 360, 380], fill=theme["blob1"])
-    odraw.ellipse([680, 980, 1180, 1480], fill=theme["blob2"])
-    bg = Image.alpha_composite(bg, overlay)
-    draw = ImageDraw.Draw(bg)
-
-    font_badge = get_font(25, bold=True)
-    badge_text = theme["badge_label"]
-    bw = int(draw.textlength(badge_text, font=font_badge)) + 68
-    bx0 = (W - bw) // 2
-    draw.rounded_rectangle([bx0, 44, bx0 + bw, 98], radius=27, fill=theme["accent"])
-    draw.text((W // 2, 71), badge_text, fill=(255, 255, 255), font=font_badge, anchor="mm")
-
-    hook = (product.get("hook") or product.get("title", "Smart Daily Find")).upper()
-    font_hook = get_font(56, bold=True)
-    wrapped_hook = textwrap.wrap(hook, width=20)[:2]
-    hy = 158 if len(wrapped_hook) == 2 else 188
-    for line in wrapped_hook:
-        draw.text((W // 2, hy), line, fill=theme["dark_text"], font=font_hook, anchor="mm")
-        hy += 66
-
-    card_box = [76, 286, 924, 976]
-    shadow = Image.new("RGBA", (W, H), (0, 0, 0, 0))
-    sdraw = ImageDraw.Draw(shadow)
-    sdraw.rounded_rectangle([card_box[0], card_box[1] + 14, card_box[2], card_box[3] + 14], radius=42, fill=(0, 0, 0, 42))
-    shadow = shadow.filter(ImageFilter.GaussianBlur(radius=20))
-    bg = Image.alpha_composite(bg, shadow)
-    draw = ImageDraw.Draw(bg)
-    draw.rounded_rectangle(card_box, radius=42, fill=(255, 255, 255, 255), outline=(255, 255, 255, 255), width=2)
+    board = product.get("board", "Kids")
+    pid = product.get("id", "kids_01")
+    seed_num = sum(ord(c) for c in pid)
+    palettes = COMMERCIAL_PALETTES.get(board, COMMERCIAL_PALETTES["Kids"])
+    pal = palettes[seed_num % len(palettes)]
+    style_idx = seed_num % 4
 
     img_path = ROOT / product.get("image_file", "")
+    prod_cutout = None
     if img_path.exists() and img_path.is_file():
-        prod_img = Image.open(img_path).convert("RGBA")
-        prod_img.thumbnail((770, 620), Image.Resampling.LANCZOS)
-        px = (W - prod_img.width) // 2
-        py = card_box[1] + (card_box[3] - card_box[1] - prod_img.height) // 2
-        mask = Image.new("L", prod_img.size, 0)
-        ImageDraw.Draw(mask).rounded_rectangle([0, 0, prod_img.width, prod_img.height], radius=24, fill=255)
-        bg.paste(prod_img, (px, py), mask)
+        prod_cutout, _ = extract_product_cutout(img_path, max_w=760, max_h=680)
+
+    hook = (product.get("hook") or product.get("title", "Smart Daily Find")).upper().strip("!")
+    features = product.get("features") or ["Parent & Pet Approved", "Daily Smart Essential", "Great Gift Idea"]
+    short_title = product.get("title", "")
+
+    if style_idx == 0:
+        # ------------------------------------------------------------------
+        # STYLE 0: SPLIT_EDITORIAL (50/50 vertical split + inverted giant headline)
+        # ------------------------------------------------------------------
+        canvas = Image.new("RGBA", (W, H), pal["light"] + (255,))
+        draw = ImageDraw.Draw(canvas)
+        draw.rectangle([0, 0, W // 2, H], fill=pal["dark"] + (255,))
+
+        # Soft studio top light wash
+        glow = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+        ImageDraw.Draw(glow).ellipse([120, -180, 880, 420], fill=(255, 255, 255, 42))
+        glow = glow.filter(ImageFilter.GaussianBlur(radius=60))
+        canvas.alpha_composite(glow)
+        draw = ImageDraw.Draw(canvas)
+
+        # Top kicker split
+        fk = get_font(22, bold=True)
+        draw.text((48, 52), "DAILY SMART FINDS", fill=pal["text_on_dark"], font=fk, anchor="lm")
+        draw.text((W - 48, 52), f"{board.upper()} MUST-HAVE", fill=pal["dark"], font=fk, anchor="rm")
+
+        # Giant inverted-contrast 2-part display headline across the vertical split
+        words = hook.split()
+        mid_w = max(1, len(words) // 2)
+        left_txt = " ".join(words[:mid_w])[:14]
+        right_txt = " ".join(words[mid_w:])[:14] or "MUST HAVE"
+        f_big = get_font(86, bold=True)
+        while (draw.textlength(left_txt, font=f_big) > 430 or draw.textlength(right_txt, font=f_big) > 430) and f_big.size > 44:
+            f_big = get_font(f_big.size - 4, bold=True)
+        draw.text((W // 4, 178), left_txt, fill=pal["light"], font=f_big, anchor="mm")
+        draw.text((3 * W // 4, 178), right_txt, fill=pal["dark"], font=f_big, anchor="mm")
+
+        # Subtle sub-kicker on both sides
+        f_sub = get_font(26, bold=True)
+        draw.text((W // 4, 260), features[0][:24].upper(), fill=(255, 238, 224), font=f_sub, anchor="mm")
+        draw.text((3 * W // 4, 260), (features[1] if len(features) > 1 else "AMAZON FIND")[:24].upper(), fill=pal["dark"], font=f_sub, anchor="mm")
+
+        # Floating product dead-center across the split line
+        if prod_cutout is not None:
+            paste_floating_product(canvas, prod_cutout, W // 2, 685, add_ground_shadow=True)
+
+        # Clean centered frosted info strip below product
+        strip = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+        ImageDraw.Draw(strip).rounded_rectangle([68, 1075, W - 68, 1252], radius=28, fill=(255, 255, 255, 232))
+        canvas.alpha_composite(strip)
+        draw = ImageDraw.Draw(canvas)
+        f_t = get_font(31, bold=True)
+        t_lines = textwrap.wrap(short_title, width=42)[:2]
+        ty = 1126 if len(t_lines) == 2 else 1144
+        for ln in t_lines:
+            draw.text((W // 2, ty), ln, fill=pal["text_on_light"], font=f_t, anchor="mm")
+            ty += 38
+        f_b = get_font(22, bold=False)
+        draw.text((W // 2, 1218), "  •  ".join(features[:3])[:74], fill=pal["dark"], font=f_b, anchor="mm")
+
+        # Bottom-right CTA + bottom-left brand
+        draw_cta_pill(canvas, [490, 1295, 932, 1385], pal["dark"], (255, 255, 255), "SHOP ON AMAZON  ->")
+        draw = ImageDraw.Draw(canvas)
+        draw.text((68, 1340), "@dailysmartfindsusahub", fill=pal["light"], font=get_font(24, bold=True), anchor="lm")
+        draw.text((W // 2, 1446), "Tap Pin link to view on Amazon  •  #ad #affiliate", fill=pal["text_on_light"], font=get_font(20, bold=False), anchor="mm")
+
+    elif style_idx == 1:
+        # ------------------------------------------------------------------
+        # STYLE 1: CURVED_STUDIO (Organic sweeping two-tone curve + layered bold type)
+        # ------------------------------------------------------------------
+        canvas = Image.new("RGBA", (W, H), pal["light"] + (255,))
+        draw = ImageDraw.Draw(canvas)
+        # Big organic curve filling left ~56%
+        draw.ellipse([-520, -180, 620, 1680], fill=pal["dark"] + (255,))
+        draw_studio_sparkles(canvas, pal["glow"], seed_num + 11, count=18)
+
+        # Top-right brand badge
+        draw = ImageDraw.Draw(canvas)
+        draw.rounded_rectangle([W - 320, 48, W - 48, 102], radius=27, fill=pal["dark"])
+        draw.text((W - 184, 75), f"DAILY SMART • {board.upper()}", fill=(255, 255, 255), font=get_font(20, bold=True), anchor="mm")
+
+        # Giant stacked editorial typography on the left (behind product)
+        hook_lines = textwrap.wrap(hook, width=10)[:3]
+        f_stack = get_font(104, bold=True)
+        while any(draw.textlength(ln, font=f_stack) > 540 for ln in hook_lines) and f_stack.size > 56:
+            f_stack = get_font(f_stack.size - 6, bold=True)
+        sy = 210
+        for ln in hook_lines:
+            draw.text((62, sy), ln, fill=pal["light"], font=f_stack, anchor="lm")
+            sy += int(f_stack.size * 1.06)
+
+        # Floating product slightly right-of-center for depth & overlap
+        if prod_cutout is not None:
+            p_sized = prod_cutout.copy()
+            p_sized.thumbnail((680, 660), Image.Resampling.LANCZOS)
+            paste_floating_product(canvas, p_sized, 575, 725, add_ground_shadow=True)
+
+        # Outline echo of first hook word overlapping edge for modern graphic feel
+        if hook_lines:
+            draw = ImageDraw.Draw(canvas)
+            draw.text((62, 210), hook_lines[0], fill=None, stroke_width=3, stroke_fill=pal["light"], font=f_stack, anchor="lm")
+
+        # Feature callout pills on bottom-left/center
+        draw = ImageDraw.Draw(canvas)
+        fy = 1110
+        f_ft = get_font(24, bold=True)
+        for feat in features[:3]:
+            pw = min(840, int(draw.textlength(f"✓  {feat}", font=f_ft)) + 48)
+            draw.rounded_rectangle([62, fy - 22, 62 + pw, fy + 22], radius=22, fill=(255, 255, 255, 238))
+            draw.text((86, fy), f"✓  {feat}", fill=pal["dark"], font=f_ft, anchor="lm")
+            fy += 54
+
+        # Bottom CTA pill + URL
+        draw_cta_pill(canvas, [490, 1295, 938, 1385], pal["dark"], (255, 255, 255), "SHOP ON AMAZON  ->")
+        draw = ImageDraw.Draw(canvas)
+        draw.text((62, 1340), "amazpin116.github.io", fill=pal["light"], font=get_font(23, bold=True), anchor="lm")
+        draw.text((W // 2, 1448), "Amazon Associate Find  •  #ad #affiliate", fill=pal["text_on_light"], font=get_font(20, bold=False), anchor="mm")
+
+    elif style_idx == 2:
+        # ------------------------------------------------------------------
+        # STYLE 2: RADIAL_GLOW (Vibrant spotlight glow + studio sparkles + crisp cutout)
+        # ------------------------------------------------------------------
+        canvas = make_radial_glow_bg(W, H, pal["glow"], pal["dark"], cy_ratio=0.45)
+        draw_studio_sparkles(canvas, (255, 255, 255), seed_num + 23, count=28)
+
+        # Bright halo behind product
+        halo = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+        ImageDraw.Draw(halo).ellipse([170, 320, 830, 980], fill=(255, 255, 255, 85))
+        halo = halo.filter(ImageFilter.GaussianBlur(radius=55))
+        canvas.alpha_composite(halo)
+
+        draw = ImageDraw.Draw(canvas)
+        # Top pill badge
+        badge = f"DAILY SMART FINDS  •  {board.upper()} FAVORITE"
+        fb = get_font(23, bold=True)
+        bw = int(draw.textlength(badge, font=fb)) + 56
+        draw.rounded_rectangle([(W - bw) // 2, 46, (W + bw) // 2, 98], radius=26, fill=(0, 0, 0, 95))
+        draw.text((W // 2, 72), badge, fill=(255, 255, 255), font=fb, anchor="mm")
+
+        # Bold white studio headline with subtle drop shadow
+        f_h = get_font(68, bold=True)
+        h_lines = textwrap.wrap(hook, width=18)[:2]
+        hy = 165 if len(h_lines) == 2 else 198
+        for ln in h_lines:
+            draw.text((W // 2 + 3, hy + 4), ln, fill=(0, 0, 0, 95), font=f_h, anchor="mm")
+            draw.text((W // 2, hy), ln, fill=(255, 255, 255), font=f_h, anchor="mm")
+            hy += 76
+
+        # Floating hero product popping from spotlight
+        if prod_cutout is not None:
+            paste_floating_product(canvas, prod_cutout, W // 2, 665, add_ground_shadow=True)
+
+        # Dark frosted glass feature card
+        glass = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+        ImageDraw.Draw(glass).rounded_rectangle([68, 1040, W - 68, 1272], radius=32, fill=(14, 18, 22, 165), outline=(255, 255, 255, 70), width=2)
+        canvas.alpha_composite(glass)
+        draw = ImageDraw.Draw(canvas)
+        t_lines = textwrap.wrap(short_title, width=40)[:2]
+        ty = 1090 if len(t_lines) == 2 else 1106
+        for ln in t_lines:
+            draw.text((W // 2, ty), ln, fill=(255, 255, 255), font=get_font(30, bold=True), anchor="mm")
+            ty += 38
+        fy = 1178
+        for feat in features[:2]:
+            draw.text((W // 2, fy), f"★  {feat}", fill=pal["glow"], font=get_font(25, bold=True), anchor="mm")
+            fy += 40
+
+        # High-contrast bright white CTA button
+        draw_cta_pill(canvas, [180, 1304, 820, 1396], (255, 255, 255), pal["dark"], "SHOP ON AMAZON  ->")
+        draw = ImageDraw.Draw(canvas)
+        draw.text((W // 2, 1450), "Tap Pin link to view on Amazon  •  #ad #affiliate", fill=(235, 245, 240), font=get_font(20, bold=False), anchor="mm")
+
     else:
-        font_ph = get_font(32, bold=True)
-        draw.text((W // 2, 630), f"Add Image:\n{product.get('image_file')}", fill=(140, 140, 140), font=font_ph, anchor="mm", align="center")
+        # ------------------------------------------------------------------
+        # STYLE 3: DARK_LUXE (Deep studio vignette + giant watermark + warm glow)
+        # ------------------------------------------------------------------
+        deep_edge = tuple(max(10, int(c * 0.48)) for c in pal["dark"])
+        canvas = make_radial_glow_bg(W, H, pal["mid"], deep_edge, cy_ratio=0.46)
+        draw_studio_sparkles(canvas, pal["glow"], seed_num + 37, count=22)
 
-    font_title = get_font(30, bold=True)
-    title_lines = textwrap.wrap(product.get("title", ""), width=40)[:2]
-    ty = 1026
-    for line in title_lines:
-        draw.text((W // 2, ty), line, fill=theme["dark_text"], font=font_title, anchor="mm")
-        ty += 40
+        # Giant subtle background watermark text behind product
+        wm = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+        wdraw = ImageDraw.Draw(wm)
+        wm_word = (hook.split()[0] if hook.split() else "SMART")[:9]
+        wdraw.text((W // 2, 560), wm_word, fill=(255, 255, 255, 26), font=get_font(195, bold=True), anchor="mm")
+        canvas.alpha_composite(wm)
 
-    features = product.get("features") or ["Smart Everyday Essential", "Parent & Pet Approved", "Great Gift Idea"]
-    font_feat = get_font(25, bold=True)
-    fy = 1130
-    for feat in features[:3]:
-        pill_text = f"+  {feat}"
-        pw = min(820, int(draw.textlength(pill_text, font=font_feat)) + 56)
-        px0 = (W - pw) // 2
-        draw.rounded_rectangle([px0, fy - 24, px0 + pw, fy + 24], radius=24, fill=(255, 255, 255, 235), outline=theme["accent"], width=2)
-        draw.text((W // 2, fy), pill_text, fill=theme["pill_text"], font=font_feat, anchor="mm")
-        fy += 60
+        draw = ImageDraw.Draw(canvas)
+        draw.text((W // 2, 68), f"CURATED {board.upper()} ESSENTIAL", fill=pal["glow"], font=get_font(24, bold=True), anchor="mm")
 
-    cta_box = [200, 1326, 800, 1418]
-    cta_shadow = Image.new("RGBA", (W, H), (0, 0, 0, 0))
-    ImageDraw.Draw(cta_shadow).rounded_rectangle([cta_box[0], cta_box[1] + 8, cta_box[2], cta_box[3] + 8], radius=46, fill=(0, 0, 0, 50))
-    cta_shadow = cta_shadow.filter(ImageFilter.GaussianBlur(radius=10))
-    bg = Image.alpha_composite(bg, cta_shadow)
-    draw = ImageDraw.Draw(bg)
-    draw.rounded_rectangle(cta_box, radius=46, fill=theme["accent"])
-    font_cta = get_font(36, bold=True)
-    draw.text((W // 2, 1372), "SHOP ON AMAZON   ->", fill=(255, 255, 255), font=font_cta, anchor="mm")
+        # Bold top headline
+        f_h = get_font(66, bold=True)
+        h_lines = textwrap.wrap(hook, width=18)[:2]
+        hy = 148 if len(h_lines) == 2 else 182
+        for ln in h_lines:
+            draw.text((W // 2, hy), ln, fill=(255, 255, 255), font=f_h, anchor="mm")
+            hy += 74
 
-    font_foot = get_font(20, bold=False)
-    draw.text((W // 2, 1458), "Tap Pin link to view current details on Amazon  •  #ad #affiliate", fill=theme["sub_text"], font=font_foot, anchor="mm")
+        # Subtle warm ring behind product
+        ring = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+        ImageDraw.Draw(ring).ellipse([190, 355, 810, 975], outline=(pal["glow"][0], pal["glow"][1], pal["glow"][2], 95), width=4)
+        canvas.alpha_composite(ring)
+
+        if prod_cutout is not None:
+            paste_floating_product(canvas, prod_cutout, W // 2, 665, add_ground_shadow=True)
+
+        # Clean bottom typography + 3 pill tags
+        draw = ImageDraw.Draw(canvas)
+        t_lines = textwrap.wrap(short_title, width=42)[:2]
+        ty = 1068
+        for ln in t_lines:
+            draw.text((W // 2, ty), ln, fill=(255, 255, 255), font=get_font(30, bold=True), anchor="mm")
+            ty += 38
+
+        fy = 1170
+        for feat in features[:2]:
+            pw = min(820, int(draw.textlength(f"+  {feat}", font=get_font(24, bold=True))) + 52)
+            draw.rounded_rectangle([(W - pw) // 2, fy - 22, (W + pw) // 2, fy + 22], radius=22, fill=(255, 255, 255, 32), outline=pal["glow"], width=2)
+            draw.text((W // 2, fy), f"+  {feat}", fill=(255, 255, 255), font=get_font(24, bold=True), anchor="mm")
+            fy += 56
+
+        draw_cta_pill(canvas, [180, 1300, 820, 1392], pal["glow"], deep_edge, "SHOP ON AMAZON  ->")
+        draw = ImageDraw.Draw(canvas)
+        draw.text((W // 2, 1448), "@dailysmartfindsusahub  •  #ad #affiliate", fill=(230, 230, 230), font=get_font(20, bold=False), anchor="mm")
 
     out_path.parent.mkdir(parents=True, exist_ok=True)
-    bg.convert("RGB").save(out_path, format="PNG", optimize=True)
+    canvas.convert("RGB").save(out_path, format="PNG", optimize=True)
     return out_path
 
 
