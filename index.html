@@ -8,12 +8,17 @@
   <meta name="description" content="Curated everyday Amazon finds for Kids and Pets by Daily Smart Finds USA." />
   <style>
     body { margin:0; font-family: system-ui, -apple-system, sans-serif; background:#faf7f4; color:#1f2937; }
-    header { background:linear-gradient(135deg, #e84a27, #127452); color:#fff; padding:40px 20px; text-align:center; }
+    header { background:linear-gradient(135deg, #e84a27, #127452); color:#fff; padding:38px 20px 30px; text-align:center; }
     header h1 { margin:0 0 8px; font-size:32px; }
     header p { margin:0; opacity:0.95; font-size:16px; }
-    .grid { max-width:1120px; margin:32px auto; padding:0 20px; display:grid; grid-template-columns:repeat(auto-fill, minmax(240px, 1fr)); gap:22px; }
+    .tabs { display:flex; flex-wrap:wrap; justify-content:center; gap:10px; max-width:1120px; margin:24px auto 0; padding:0 20px; }
+    .tab { border:2px solid #e5e7eb; background:#fff; color:#374151; font-size:14px; font-weight:700; padding:10px 22px; border-radius:999px; cursor:pointer; transition:all 0.15s ease; }
+    .tab:hover { border-color:#e84a27; color:#e84a27; }
+    .tab.active { background:#111827; border-color:#111827; color:#fff; }
+    .grid { max-width:1120px; margin:26px auto 36px; padding:0 20px; display:grid; grid-template-columns:repeat(auto-fill, minmax(240px, 1fr)); gap:22px; }
     .card { background:#fff; border-radius:16px; overflow:hidden; text-decoration:none; color:inherit; box-shadow:0 6px 18px rgba(0,0,0,0.06); transition:transform 0.15s ease; }
     .card:hover { transform:translateY(-4px); }
+    .card.hidden { display:none; }
     .card img { width:100%; aspect-ratio:2/3; object-fit:cover; display:block; }
     .meta { padding:14px; }
     .tag { display:inline-block; color:#fff; font-size:11px; font-weight:700; padding:3px 10px; border-radius:999px; text-transform:uppercase; }
@@ -27,29 +32,34 @@
     <h1>Daily Smart Finds USA</h1>
     <p>Curated, Parent &amp; Pet Approved Everyday Essentials</p>
   </header>
-  <main class="grid">
-      <a class="card" href="p/2026-12-31_pets_12_2.html">
+  <nav class="tabs" aria-label="Product Categories">
+    <button class="tab active" data-cat="all">All Finds (4)</button>
+    <button class="tab" data-cat="kids">Kids (2)</button>
+    <button class="tab" data-cat="pets">Pets (2)</button>
+  </nav>
+  <main class="grid" id="product-grid">
+      <a class="card" data-cat="pets" href="p/2026-12-31_pets_12_2.html">
         <img src="pins/2026-12-31_pets_12_2.png" alt="Coverado Waterproof Full-Set Car Seat Covers for Pets &amp; Travel" loading="lazy" />
         <div class="meta">
           <span class="tag" style="background:#127452">Pets</span>
           <h3>Coverado Waterproof Full-Set Car Seat Covers for Pets &amp; Travel</h3>
         </div>
       </a>
-      <a class="card" href="p/2026-12-31_kids_11_1.html">
+      <a class="card" data-cat="kids" href="p/2026-12-31_kids_11_1.html">
         <img src="pins/2026-12-31_kids_11_1.png" alt="Skip Hop Duo Signature Diaper Bag Tote with Changing Pad" loading="lazy" />
         <div class="meta">
           <span class="tag" style="background:#e84a27">Kids</span>
           <h3>Skip Hop Duo Signature Diaper Bag Tote with Changing Pad</h3>
         </div>
       </a>
-      <a class="card" href="p/2026-12-31_pets_01_2.html">
+      <a class="card" data-cat="pets" href="p/2026-12-31_pets_01_2.html">
         <img src="pins/2026-12-31_pets_01_2.png" alt="ChomChom Roller Reusable Pet Hair Remover" loading="lazy" />
         <div class="meta">
           <span class="tag" style="background:#127452">Pets</span>
           <h3>ChomChom Roller Reusable Pet Hair Remover</h3>
         </div>
       </a>
-      <a class="card" href="p/2026-12-31_kids_01_1.html">
+      <a class="card" data-cat="kids" href="p/2026-12-31_kids_01_1.html">
         <img src="pins/2026-12-31_kids_01_1.png" alt="Owala Kids FreeSip Insulated Stainless Steel Water Bottle (16 oz)" loading="lazy" />
         <div class="meta">
           <span class="tag" style="background:#e84a27">Kids</span>
@@ -61,5 +71,23 @@
     <p>#ad #affiliate — As an Amazon Associate, I earn from qualifying purchases.</p>
     <p><a href="privacy.html">Privacy Policy &amp; Disclosure</a> &bull; <a href="feed_kids.xml">Kids RSS</a> &bull; <a href="feed_pets.xml">Pets RSS</a></p>
   </footer>
+  <script>
+    const tabs = document.querySelectorAll('.tab');
+    const cards = document.querySelectorAll('#product-grid .card');
+    tabs.forEach(btn => {
+      btn.addEventListener('click', () => {
+        tabs.forEach(t => t.classList.remove('active'));
+        btn.classList.add('active');
+        const cat = btn.dataset.cat;
+        cards.forEach(c => {
+          if (cat === 'all' || c.dataset.cat === cat) {
+            c.classList.remove('hidden');
+          } else {
+            c.classList.add('hidden');
+          }
+        });
+      });
+    });
+  </script>
 </body>
 </html>
