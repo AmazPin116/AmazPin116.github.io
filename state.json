@@ -1,0 +1,42 @@
+{
+  "posted_ids": [
+    "kids_01",
+    "pets_01"
+  ],
+  "rss_items": {
+    "Kids": [
+      {
+        "pin_uid": "2026-12-31_kids_01_1",
+        "product_id": "kids_01",
+        "board": "Kids",
+        "title": "Owala Kids FreeSip Insulated Stainless Steel Water Bottle (16 oz)",
+        "description": "Keep kids hydrated from school to soccer practice with the Owala Kids FreeSip 16 oz insulated bottle. Sip upright through the built-in straw or tilt back to swig—with a push-button locking lid that stays dry in backpacks.\n\n#ad #affiliate — As an Amazon Associate, I earn from qualifying purchases.\n#kidsfinds #schoolessentials #owala #momhacks #amazonfinds #dailysmartfinds",
+        "page_rel": "p/2026-12-31_kids_01_1.html",
+        "page_url": "https://amazpin116.github.io/p/2026-12-31_kids_01_1.html",
+        "image_rel": "pins/2026-12-31_kids_01_1.png",
+        "image_url": "https://amazpin116.github.io/pins/2026-12-31_kids_01_1.png",
+        "image_bytes": 292990,
+        "pub_date_rfc": "Thu, 31 Dec 2026 03:15:18 +0000",
+        "created_iso": "2026-12-31T03:15:18.295203+00:00"
+      }
+    ],
+    "Pets": [
+      {
+        "pin_uid": "2026-12-31_pets_01_2",
+        "product_id": "pets_01",
+        "board": "Pets",
+        "title": "ChomChom Roller Reusable Pet Hair Remover",
+        "description": "Roll back and forth over sofas, bedding, and car seats to lift stubborn dog and cat fur in seconds—then press one button to empty the hair chamber. Zero sticky refills required!\n\n#ad #affiliate — As an Amazon Associate, I earn from qualifying purchases.\n#chomchomroller #pethairremover #dogmom #catlover #amazonpetfinds #dailysmartfinds",
+        "page_rel": "p/2026-12-31_pets_01_2.html",
+        "page_url": "https://amazpin116.github.io/p/2026-12-31_pets_01_2.html",
+        "image_rel": "pins/2026-12-31_pets_01_2.png",
+        "image_url": "https://amazpin116.github.io/pins/2026-12-31_pets_01_2.png",
+        "image_bytes": 415903,
+        "pub_date_rfc": "Thu, 31 Dec 2026 03:15:19 +0000",
+        "created_iso": "2026-12-31T03:15:19.234479+00:00"
+      }
+    ]
+  },
+  "weekly_off_days": {},
+  "last_run_date": "2026-12-31"
+}

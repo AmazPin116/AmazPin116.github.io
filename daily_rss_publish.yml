@@ -1,0 +1,69 @@
+name: Daily Pinterest RSS Auto-Publish
+
+on:
+  schedule:
+    # Runs daily at 17:45 UTC = 11:15 PM IST (US Peak Window)
+    - cron: '45 17 * * *'
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: 'Run mode (daily respects random Mon-Fri off-day; force publishes immediately)'
+        required: true
+        default: 'force'
+        type: choice
+        options:
+          - force
+          - daily
+
+permissions:
+  contents: write
+
+jobs:
+  build-and-publish-rss:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install system packages (FFmpeg & Lato fonts)
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ffmpeg fonts-lato
+
+      - name: Install Python dependencies
+        run: pip install -q -r requirements.txt
+
+      - name: Generate Modern Poster Pins, LTX Video Ad & Update RSS Feeds
+        env:
+          HF_TOKENS: ${{ secrets.HF_TOKENS }}
+          LTX_ENABLED: ${{ vars.LTX_ENABLED || 'true' }}
+          LTX_SPACE_ID: ${{ vars.LTX_SPACE_ID || 'Lightricks/ltx-video-distilled' }}
+        run: |
+          MODE="${{ github.event.inputs.mode || 'daily' }}"
+          python rss_publisher.py --mode "$MODE"
+
+      - name: Upload LTX Video Ad Artifact (for Pinterest Native Scheduler)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ltx-video-ads-${{ github.run_number }}
+          path: video_out/*.mp4
+          if-no-files-found: ignore
+
+      - name: Commit & Push Updated Site + RSS Feeds
+        run: |
+          rm -rf video_out
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add index.html privacy.html feed_kids.xml feed_pets.xml state.json pins/ p/
+          if ! git diff --cached --quiet; then
+            git commit -m "Auto-publish Pinterest RSS pins ($(date -u +'%Y-%m-%d'))"
+            git push
+          else
+            echo "No changes to commit (scheduled off-day)."
+          fi
