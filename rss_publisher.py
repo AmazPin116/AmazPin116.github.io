@@ -144,19 +144,29 @@ def write_rss_feed(board: str, items: List[Dict[str, Any]], out_file: Path) -> N
 
 
 def write_index_html(rss_items: Dict[str, List[Dict[str, Any]]]) -> None:
-    all_items = (rss_items.get("Kids", [])[:12] + rss_items.get("Pets", [])[:12])
+    boards = sorted([b for b, lst in rss_items.items() if lst])
+    all_items = []
+    for b in boards:
+        all_items.extend(rss_items.get(b, [])[:24])
     all_items.sort(key=lambda x: x.get("created_iso", ""), reverse=True)
 
+    # Dynamic category tabs (All + every active board like Kids, Pets, Home, etc.)
+    tabs = [f'    <button class="tab active" data-cat="all">All Finds ({len(all_items)})</button>']
+    for b in boards:
+        cnt = len(rss_items.get(b, [])[:24])
+        tabs.append(f'    <button class="tab" data-cat="{html.escape(b.lower())}">{html.escape(b)} ({cnt})</button>')
+
     cards = []
-    for it in all_items[:24]:
+    for it in all_items[:48]:
         rel_img = it["image_rel"]
         rel_page = it["page_rel"]
-        badge_bg = "#e84a27" if it["board"] == "Kids" else "#127452"
+        b_name = it.get("board", "Finds")
+        badge_bg = "#e84a27" if b_name == "Kids" else ("#127452" if b_name == "Pets" else "#2563eb")
         cards.append(
-            f"""      <a class="card" href="{rel_page}">
+            f"""      <a class="card" data-cat="{html.escape(b_name.lower())}" href="{rel_page}">
         <img src="{rel_img}" alt="{html.escape(it['title'])}" loading="lazy" />
         <div class="meta">
-          <span class="tag" style="background:{badge_bg}">{html.escape(it['board'])}</span>
+          <span class="tag" style="background:{badge_bg}">{html.escape(b_name)}</span>
           <h3>{html.escape(it['title'])}</h3>
         </div>
       </a>"""
@@ -172,12 +182,17 @@ def write_index_html(rss_items: Dict[str, List[Dict[str, Any]]]) -> None:
   <meta name="description" content="Curated everyday Amazon finds for Kids and Pets by Daily Smart Finds USA." />
   <style>
     body {{ margin:0; font-family: system-ui, -apple-system, sans-serif; background:#faf7f4; color:#1f2937; }}
-    header {{ background:linear-gradient(135deg, #e84a27, #127452); color:#fff; padding:40px 20px; text-align:center; }}
+    header {{ background:linear-gradient(135deg, #e84a27, #127452); color:#fff; padding:38px 20px 30px; text-align:center; }}
     header h1 {{ margin:0 0 8px; font-size:32px; }}
     header p {{ margin:0; opacity:0.95; font-size:16px; }}
-    .grid {{ max-width:1120px; margin:32px auto; padding:0 20px; display:grid; grid-template-columns:repeat(auto-fill, minmax(240px, 1fr)); gap:22px; }}
+    .tabs {{ display:flex; flex-wrap:wrap; justify-content:center; gap:10px; max-width:1120px; margin:24px auto 0; padding:0 20px; }}
+    .tab {{ border:2px solid #e5e7eb; background:#fff; color:#374151; font-size:14px; font-weight:700; padding:10px 22px; border-radius:999px; cursor:pointer; transition:all 0.15s ease; }}
+    .tab:hover {{ border-color:#e84a27; color:#e84a27; }}
+    .tab.active {{ background:#111827; border-color:#111827; color:#fff; }}
+    .grid {{ max-width:1120px; margin:26px auto 36px; padding:0 20px; display:grid; grid-template-columns:repeat(auto-fill, minmax(240px, 1fr)); gap:22px; }}
     .card {{ background:#fff; border-radius:16px; overflow:hidden; text-decoration:none; color:inherit; box-shadow:0 6px 18px rgba(0,0,0,0.06); transition:transform 0.15s ease; }}
     .card:hover {{ transform:translateY(-4px); }}
+    .card.hidden {{ display:none; }}
     .card img {{ width:100%; aspect-ratio:2/3; object-fit:cover; display:block; }}
     .meta {{ padding:14px; }}
     .tag {{ display:inline-block; color:#fff; font-size:11px; font-weight:700; padding:3px 10px; border-radius:999px; text-transform:uppercase; }}
@@ -191,13 +206,34 @@ def write_index_html(rss_items: Dict[str, List[Dict[str, Any]]]) -> None:
     <h1>Daily Smart Finds USA</h1>
     <p>Curated, Parent &amp; Pet Approved Everyday Essentials</p>
   </header>
-  <main class="grid">
+  <nav class="tabs" aria-label="Product Categories">
+{chr(10).join(tabs)}
+  </nav>
+  <main class="grid" id="product-grid">
 {chr(10).join(cards)}
   </main>
   <footer>
     <p>{html.escape(AFFILIATE_DISCLOSURE)}</p>
     <p><a href="privacy.html">Privacy Policy &amp; Disclosure</a> &bull; <a href="feed_kids.xml">Kids RSS</a> &bull; <a href="feed_pets.xml">Pets RSS</a></p>
   </footer>
+  <script>
+    const tabs = document.querySelectorAll('.tab');
+    const cards = document.querySelectorAll('#product-grid .card');
+    tabs.forEach(btn => {{
+      btn.addEventListener('click', () => {{
+        tabs.forEach(t => t.classList.remove('active'));
+        btn.classList.add('active');
+        const cat = btn.dataset.cat;
+        cards.forEach(c => {{
+          if (cat === 'all' || c.dataset.cat === cat) {{
+            c.classList.remove('hidden');
+          }} else {{
+            c.classList.add('hidden');
+          }}
+        }});
+      }});
+    }});
+  </script>
 </body>
 </html>
 """
