@@ -210,25 +210,74 @@ def smart_shorten(text: str, max_chars: int) -> str:
 
 def extract_product_cutout(img_path: Path, max_w: int, max_h: int) -> Tuple[Image.Image, bool]:
     """
-    Renders the product inside a crisp, zero-artifact Studio Floating Card.
-    This guarantees white/light products (like ChomChom Roller, Pee Pads, Book Light)
-    never lose edges or get eaten by background removal, while still popping with 3D shadow
-    against Split-Color, Curved Studio, Radial Glow, and Dark Luxe backgrounds.
+    Precision floating cutout for Amazon studio photos (NO white box):
+    - Uses strict pure-white flood-fill from image borders (min_ch >= 245, sat <= 10)
+      so white-bodied products (like ChomChom Roller) stay intact and never get eaten.
+    - Applies gentle edge cleanup (MaxFilter + MinFilter) to heal tiny edge nicks.
+    - Only falls back to a sleek rounded editorial frame for non-white lifestyle photos.
     """
     im = Image.open(img_path).convert("RGBA")
-    pad = 26
-    im.thumbnail((max_w - pad * 2, max_h - pad * 2), Image.Resampling.LANCZOS)
+    if np is not None:
+        arr = np.array(im)
+        h, w, _ = arr.shape
+        rgb = arr[:, :, :3].astype(np.int16)
+        corners = np.array([rgb[2, 2], rgb[2, w - 3], rgb[h - 3, 2], rgb[h - 3, w - 3]])
+        is_white_studio = float(corners.mean()) > 238.0 and float(corners.min()) > 225.0
 
-    card_w = im.width + pad * 2
-    card_h = im.height + pad * 2
-    card = Image.new("RGBA", (card_w, card_h), (0, 0, 0, 0))
-    cdraw = ImageDraw.Draw(card)
-    cdraw.rounded_rectangle([0, 0, card_w - 1, card_h - 1], radius=38, fill=(255, 255, 255, 255))
+        if is_white_studio:
+            # Strict pure studio white only — protects light-grey/white product bodies!
+            max_ch = rgb.max(axis=2)
+            min_ch = rgb.min(axis=2)
+            sat = max_ch - min_ch
+            bg_cand = (min_ch >= 245) & (sat <= 10)
 
+            visited = np.zeros((h, w), dtype=bool)
+            q = deque()
+            for x in range(w):
+                if bg_cand[0, x]:
+                    visited[0, x] = True
+                    q.append((0, x))
+                if bg_cand[h - 1, x]:
+                    visited[h - 1, x] = True
+                    q.append((h - 1, x))
+            for y in range(h):
+                if bg_cand[y, 0] and not visited[y, 0]:
+                    visited[y, 0] = True
+                    q.append((y, 0))
+                if bg_cand[y, w - 1] and not visited[y, w - 1]:
+                    visited[y, w - 1] = True
+                    q.append((y, w - 1))
+
+            while q:
+                cy, cx = q.popleft()
+                for ny, nx in ((cy - 1, cx), (cy + 1, cx), (cy, cx - 1), (cy, cx + 1)):
+                    if 0 <= ny < h and 0 <= nx < w and not visited[ny, nx] and bg_cand[ny, nx]:
+                        visited[ny, nx] = True
+                        q.append((ny, nx))
+
+            alpha = np.where(visited, 0, 255).astype(np.uint8)
+            # Morphological close on foreground mask to heal any tiny nicks on white edges
+            alpha_img = Image.fromarray(alpha, mode="L")
+            alpha_img = alpha_img.filter(ImageFilter.MaxFilter(3)).filter(ImageFilter.MinFilter(3))
+            alpha_img = alpha_img.filter(ImageFilter.GaussianBlur(radius=0.8))
+            arr[:, :, 3] = np.array(alpha_img)
+
+            cutout = Image.fromarray(arr, mode="RGBA")
+            bbox = cutout.getbbox()
+            if bbox:
+                cutout = cutout.crop(bbox)
+            cutout.thumbnail((max_w, max_h), Image.Resampling.LANCZOS)
+            return cutout, True
+
+    # Lifestyle photo fallback (only when corners are not white)
+    im.thumbnail((max_w - 24, max_h - 24), Image.Resampling.LANCZOS)
+    framed = Image.new("RGBA", (im.width + 16, im.height + 16), (0, 0, 0, 0))
+    fdraw = ImageDraw.Draw(framed)
+    fdraw.rounded_rectangle([0, 0, framed.width - 1, framed.height - 1], radius=32, fill=(255, 255, 255, 245))
     mask = Image.new("L", im.size, 0)
-    ImageDraw.Draw(mask).rounded_rectangle([0, 0, im.width, im.height], radius=22, fill=255)
-    card.paste(im, (pad, pad), mask)
-    return card, False
+    ImageDraw.Draw(mask).rounded_rectangle([0, 0, im.width, im.height], radius=24, fill=255)
+    framed.paste(im, (8, 8), mask)
+    return framed, False
 
 
 def paste_floating_product(canvas: Image.Image, prod: Image.Image, cx: int, cy: int, add_ground_shadow: bool = True) -> None:
