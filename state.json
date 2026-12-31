@@ -1,10 +1,26 @@
 {
   "posted_ids": [
     "kids_01",
-    "pets_01"
+    "pets_01",
+    "kids_11",
+    "pets_12"
   ],
   "rss_items": {
     "Kids": [
+      {
+        "pin_uid": "2026-12-31_kids_11_1",
+        "product_id": "kids_11",
+        "board": "Kids",
+        "title": "Skip Hop Duo Signature Diaper Bag Tote with Changing Pad",
+        "description": "Stay hands-free and organized from errands to outings. The Skip Hop Duo Signature tote features 10 easy-access pockets, mesh bottle holders, stroller straps, and a wipe-clean changing pad.\n\n#ad #affiliate — As an Amazon Associate, I earn from qualifying purchases.\n#skiphop #diaperbag #newmomessentials #babygear #amazonfinds #dailysmartfinds",
+        "page_rel": "p/2026-12-31_kids_11_1.html",
+        "page_url": "https://amazpin116.github.io/p/2026-12-31_kids_11_1.html",
+        "image_rel": "pins/2026-12-31_kids_11_1.png",
+        "image_url": "https://amazpin116.github.io/pins/2026-12-31_kids_11_1.png",
+        "image_bytes": 82634,
+        "pub_date_rfc": "Thu, 31 Dec 2026 03:46:01 +0000",
+        "created_iso": "2026-12-31T03:46:01.102882+00:00"
+      },
       {
         "pin_uid": "2026-12-31_kids_01_1",
         "product_id": "kids_01",
@@ -22,6 +38,20 @@
     ],
     "Pets": [
       {
+        "pin_uid": "2026-12-31_pets_12_2",
+        "product_id": "pets_12",
+        "board": "Pets",
+        "title": "Coverado Waterproof Full-Set Car Seat Covers for Pets & Travel",
+        "description": "Travel with pets stress-free! These tailored grey car seat covers shield both front and back seats from pet hair, dirt, and scratches while keeping seatbelts and armrests accessible.\n\n#ad #affiliate — As an Amazon Associate, I earn from qualifying purchases.\n#dogtravel #carseatcovers #roadtripwithdogs #petcargear #amazonpetfinds #dailysmartfinds",
+        "page_rel": "p/2026-12-31_pets_12_2.html",
+        "page_url": "https://amazpin116.github.io/p/2026-12-31_pets_12_2.html",
+        "image_rel": "pins/2026-12-31_pets_12_2.png",
+        "image_url": "https://amazpin116.github.io/pins/2026-12-31_pets_12_2.png",
+        "image_bytes": 81289,
+        "pub_date_rfc": "Thu, 31 Dec 2026 03:46:01 +0000",
+        "created_iso": "2026-12-31T03:46:01.399664+00:00"
+      },
+      {
         "pin_uid": "2026-12-31_pets_01_2",
         "product_id": "pets_01",
         "board": "Pets",
@@ -37,6 +67,8 @@
       }
     ]
   },
-  "weekly_off_days": {},
+  "weekly_off_days": {
+    "2026-W52": 1
+  },
   "last_run_date": "2026-12-31"
 }
