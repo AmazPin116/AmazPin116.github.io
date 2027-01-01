@@ -4,97 +4,212 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="p:domain_verify" content="b649fa74236e7bfa617d0930c5808686"/>
-  <title>TopFindsUS — Kids &amp; Pets Essentials</title>
-  <meta name="description" content="Curated everyday Amazon finds for Kids and Pets by TopFindsUS." />
+  <title>TopFindsUS — Curated Everyday Amazon Finds</title>
+  <meta name="description" content="Shop curated, practical everyday Amazon finds for Kids, Pets, and Home by TopFindsUS." />
   <style>
-    body { margin:0; font-family: system-ui, -apple-system, sans-serif; background:#faf7f4; color:#1f2937; }
-    header { background:linear-gradient(135deg, #e84a27, #127452); color:#fff; padding:38px 20px 30px; text-align:center; }
-    header h1 { margin:0 0 8px; font-size:32px; }
-    header p { margin:0; opacity:0.95; font-size:16px; }
-    .tabs { display:flex; flex-wrap:wrap; justify-content:center; gap:10px; max-width:1120px; margin:24px auto 0; padding:0 20px; }
-    .tab { border:2px solid #e5e7eb; background:#fff; color:#374151; font-size:14px; font-weight:700; padding:10px 22px; border-radius:999px; cursor:pointer; transition:all 0.15s ease; }
-    .tab:hover { border-color:#e84a27; color:#e84a27; }
-    .tab.active { background:#111827; border-color:#111827; color:#fff; }
-    .grid { max-width:1120px; margin:26px auto 36px; padding:0 20px; display:grid; grid-template-columns:repeat(auto-fill, minmax(240px, 1fr)); gap:22px; }
-    .card { background:#fff; border-radius:16px; overflow:hidden; text-decoration:none; color:inherit; box-shadow:0 6px 18px rgba(0,0,0,0.06); transition:transform 0.15s ease; }
-    .card:hover { transform:translateY(-4px); }
+    * { box-sizing: border-box; }
+    body { margin:0; font-family: Inter, system-ui, -apple-system, sans-serif; background:#f1f5f9; color:#0f172a; }
+    /* Sticky Modern Storefront Navbar */
+    .navbar { position:sticky; top:0; z-index:50; background:#0f172a; color:#fff; box-shadow:0 4px 16px rgba(15,23,42,0.18); }
+    .nav-main { max-width:1240px; margin:0 auto; padding:12px 20px; display:flex; align-items:center; gap:18px; flex-wrap:wrap; }
+    .logo { text-decoration:none; color:#fff; font-weight:900; font-size:23px; letter-spacing:-0.5px; display:flex; align-items:center; gap:6px; white-space:nowrap; }
+    .logo .accent { color:#fb923c; }
+    .logo .sub { font-size:11px; font-weight:700; background:rgba(251,146,60,0.18); color:#fdba74; padding:2px 8px; border-radius:999px; margin-left:4px; }
+    .search-box { flex:1; min-width:220px; display:flex; align-items:center; background:#fff; border-radius:10px; overflow:hidden; border:2px solid transparent; transition:border-color 0.15s; }
+    .search-box:focus-within { border-color:#fb923c; }
+    .search-box input { flex:1; border:none; outline:none; padding:11px 14px; font-size:14.5px; color:#0f172a; background:transparent; }
+    .search-box .s-icon { padding:0 14px; background:#f97316; color:#fff; font-weight:700; font-size:14px; height:42px; display:flex; align-items:center; }
+    .nav-catbar { background:#1e293b; border-top:1px solid rgba(255,255,255,0.06); }
+    .tabs { max-width:1240px; margin:0 auto; padding:10px 20px; display:flex; align-items:center; gap:10px; overflow-x:auto; }
+    .tab { border:1px solid rgba(255,255,255,0.14); background:transparent; color:#e2e8f0; font-size:13.5px; font-weight:700; padding:7px 16px; border-radius:999px; cursor:pointer; white-space:nowrap; transition:all 0.15s ease; display:flex; align-items:center; gap:6px; }
+    .tab:hover { border-color:#fb923c; color:#fff; }
+    .tab.active { background:#f97316; border-color:#f97316; color:#fff; }
+    .tab .cnt { font-size:11.5px; background:rgba(0,0,0,0.22); padding:2px 7px; border-radius:999px; }
+    /* Compact Storefront Hero */
+    .hero { background:linear-gradient(120deg, #0f172a 0%, #1e293b 52%, #0f766e 100%); color:#fff; padding:30px 20px; }
+    .hero-inner { max-width:1240px; margin:0 auto; display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:18px; }
+    .hero h1 { margin:0 0 6px; font-size:28px; letter-spacing:-0.4px; }
+    .hero p { margin:0; color:#cbd5e1; font-size:15px; max-width:620px; }
+    .trust-row { display:flex; flex-wrap:wrap; gap:10px; }
+    .trust-pill { background:rgba(255,255,255,0.1); border:1px solid rgba(255,255,255,0.14); padding:8px 14px; border-radius:10px; font-size:12.5px; font-weight:600; color:#f8fafc; }
+    /* Product Grid */
+    .section-bar { max-width:1240px; margin:24px auto 0; padding:0 20px; display:flex; align-items:center; justify-content:space-between; }
+    .section-bar h2 { margin:0; font-size:19px; color:#0f172a; }
+    .result-count { font-size:13px; color:#64748b; font-weight:600; }
+    .grid { max-width:1240px; margin:16px auto 48px; padding:0 20px; display:grid; grid-template-columns:repeat(auto-fill, minmax(260px, 1fr)); gap:22px; }
+    .card { background:#fff; border-radius:16px; overflow:hidden; text-decoration:none; color:inherit; border:1px solid #e2e8f0; box-shadow:0 4px 14px rgba(15,23,42,0.05); display:flex; flex-direction:column; transition:transform 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease; }
+    .card:hover { transform:translateY(-4px); box-shadow:0 14px 28px rgba(15,23,42,0.11); border-color:#cbd5e1; }
     .card.hidden { display:none; }
-    .card img { width:100%; aspect-ratio:2/3; object-fit:cover; display:block; }
-    .meta { padding:14px; }
-    .tag { display:inline-block; color:#fff; font-size:11px; font-weight:700; padding:3px 10px; border-radius:999px; text-transform:uppercase; }
-    .meta h3 { margin:8px 0 0; font-size:15px; line-height:1.35; }
-    footer { text-align:center; padding:30px 20px; font-size:13px; color:#6b7280; }
-    footer a { color:#e84a27; text-decoration:none; }
+    .img-wrap { position:relative; width:100%; background:#f8fafc; overflow:hidden; }
+    .img-wrap img { width:100%; aspect-ratio:2/3; object-fit:cover; display:block; }
+    .badge-float { position:absolute; top:12px; left:12px; color:#fff; font-size:11px; font-weight:800; padding:4px 11px; border-radius:999px; text-transform:uppercase; letter-spacing:0.4px; box-shadow:0 4px 10px rgba(0,0,0,0.2); }
+    .meta { padding:16px; display:flex; flex-direction:column; flex:1; justify-content:space-between; gap:12px; }
+    .meta h3 { margin:0; font-size:15.5px; line-height:1.4; color:#0f172a; font-weight:700; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; }
+    .card-foot { padding-top:10px; border-top:1px solid #f1f5f9; }
+    .shop-link { display:block; text-align:center; background:#fff7ed; color:#c2410c; border:1px solid #fed7aa; font-size:13.5px; font-weight:800; padding:9px 12px; border-radius:10px; transition:all 0.15s; }
+    .card:hover .shop-link { background:#f97316; color:#fff; border-color:#f97316; }
+    .empty-state { display:none; text-align:center; padding:48px 20px; color:#64748b; font-size:16px; }
+    /* Dark Storefront Footer */
+    footer { background:#0f172a; color:#94a3b8; padding:36px 20px; text-align:center; font-size:13px; }
+    .foot-inner { max-width:960px; margin:0 auto; }
+    .foot-brand { color:#fff; font-weight:900; font-size:18px; margin-bottom:10px; }
+    .foot-brand span { color:#fb923c; }
+    .foot-links { margin:12px 0; display:flex; justify-content:center; flex-wrap:wrap; gap:16px; }
+    footer a { color:#fb923c; text-decoration:none; font-weight:600; }
+    footer a:hover { text-decoration:underline; }
+    .disc-text { font-size:12px; color:#64748b; margin-top:12px; }
   </style>
 </head>
 <body>
-  <header>
-    <h1>TopFindsUS</h1>
-    <p>Curated, Parent &amp; Pet Approved Everyday Essentials</p>
+  <header class="navbar">
+    <div class="nav-main">
+      <a class="logo" href="index.html">TopFinds<span class="accent">US</span><span class="sub">CURATED</span></a>
+      <div class="search-box">
+        <input type="search" id="search-input" placeholder="Search kids essentials, pet gear, travel finds..." aria-label="Search products" />
+        <span class="s-icon">Search</span>
+      </div>
+    </div>
+    <nav class="nav-catbar" aria-label="Product Categories">
+      <div class="tabs">
+      <button class="tab active" data-cat="all">All Finds <span class="cnt">5</span></button>
+      <button class="tab" data-cat="kids">Kids <span class="cnt">2</span></button>
+      <button class="tab" data-cat="pets">Pets <span class="cnt">3</span></button>
+      </div>
+    </nav>
   </header>
-  <nav class="tabs" aria-label="Product Categories">
-    <button class="tab active" data-cat="all">All Finds (5)</button>
-    <button class="tab" data-cat="kids">Kids (2)</button>
-    <button class="tab" data-cat="pets">Pets (3)</button>
-  </nav>
+
+  <section class="hero">
+    <div class="hero-inner">
+      <div>
+        <h1>Smart Everyday Finds, Curated for Real Life</h1>
+        <p>Handpicked parent-approved and pet-friendly essentials — tap any find to view full highlights and shop directly on Amazon.</p>
+      </div>
+      <div class="trust-row">
+        <div class="trust-pill">&#10003; Curated US Finds</div>
+        <div class="trust-pill">&#10003; Direct Amazon Links</div>
+        <div class="trust-pill">&#10003; Updated Daily</div>
+      </div>
+    </div>
+  </section>
+
+  <div class="section-bar">
+    <h2 id="section-title">Featured Finds</h2>
+    <span class="result-count" id="result-count">Showing 5 items</span>
+  </div>
+
   <main class="grid" id="product-grid">
-      <a class="card" data-cat="pets" href="p/2026-12-31_pets_07_1.html">
-        <img src="pins/2026-12-31_pets_07_1.png" alt="LickiMat Classic Soother Slow Feeder Treat Mat" loading="lazy" />
+      <a class="card" data-cat="pets" data-search="lickimat classic soother slow feeder treat mat pets" href="p/2026-12-31_pets_07_1.html">
+        <div class="img-wrap">
+          <img src="pins/2026-12-31_pets_07_1.png" alt="LickiMat Classic Soother Slow Feeder Treat Mat" loading="lazy" />
+          <span class="badge-float" style="background:#0f766e">Pets</span>
+        </div>
         <div class="meta">
-          <span class="tag" style="background:#127452">Pets</span>
           <h3>LickiMat Classic Soother Slow Feeder Treat Mat</h3>
+          <div class="card-foot">
+            <span class="shop-link">View &amp; Shop on Amazon &rarr;</span>
+          </div>
         </div>
       </a>
-      <a class="card" data-cat="pets" href="p/2026-12-31_pets_12_2.html">
-        <img src="pins/2026-12-31_pets_12_2.png" alt="Coverado Waterproof Full-Set Car Seat Covers for Pets &amp; Travel" loading="lazy" />
+      <a class="card" data-cat="pets" data-search="coverado waterproof full-set car seat covers for pets &amp; travel pets" href="p/2026-12-31_pets_12_2.html">
+        <div class="img-wrap">
+          <img src="pins/2026-12-31_pets_12_2.png" alt="Coverado Waterproof Full-Set Car Seat Covers for Pets &amp; Travel" loading="lazy" />
+          <span class="badge-float" style="background:#0f766e">Pets</span>
+        </div>
         <div class="meta">
-          <span class="tag" style="background:#127452">Pets</span>
           <h3>Coverado Waterproof Full-Set Car Seat Covers for Pets &amp; Travel</h3>
+          <div class="card-foot">
+            <span class="shop-link">View &amp; Shop on Amazon &rarr;</span>
+          </div>
         </div>
       </a>
-      <a class="card" data-cat="kids" href="p/2026-12-31_kids_11_1.html">
-        <img src="pins/2026-12-31_kids_11_1.png" alt="Skip Hop Duo Signature Diaper Bag Tote with Changing Pad" loading="lazy" />
+      <a class="card" data-cat="kids" data-search="skip hop duo signature diaper bag tote with changing pad kids" href="p/2026-12-31_kids_11_1.html">
+        <div class="img-wrap">
+          <img src="pins/2026-12-31_kids_11_1.png" alt="Skip Hop Duo Signature Diaper Bag Tote with Changing Pad" loading="lazy" />
+          <span class="badge-float" style="background:#ea580c">Kids</span>
+        </div>
         <div class="meta">
-          <span class="tag" style="background:#e84a27">Kids</span>
           <h3>Skip Hop Duo Signature Diaper Bag Tote with Changing Pad</h3>
+          <div class="card-foot">
+            <span class="shop-link">View &amp; Shop on Amazon &rarr;</span>
+          </div>
         </div>
       </a>
-      <a class="card" data-cat="pets" href="p/2026-12-31_pets_01_2.html">
-        <img src="pins/2026-12-31_pets_01_2.png" alt="ChomChom Roller Reusable Pet Hair Remover" loading="lazy" />
+      <a class="card" data-cat="pets" data-search="chomchom roller reusable pet hair remover pets" href="p/2026-12-31_pets_01_2.html">
+        <div class="img-wrap">
+          <img src="pins/2026-12-31_pets_01_2.png" alt="ChomChom Roller Reusable Pet Hair Remover" loading="lazy" />
+          <span class="badge-float" style="background:#0f766e">Pets</span>
+        </div>
         <div class="meta">
-          <span class="tag" style="background:#127452">Pets</span>
           <h3>ChomChom Roller Reusable Pet Hair Remover</h3>
+          <div class="card-foot">
+            <span class="shop-link">View &amp; Shop on Amazon &rarr;</span>
+          </div>
         </div>
       </a>
-      <a class="card" data-cat="kids" href="p/2026-12-31_kids_01_1.html">
-        <img src="pins/2026-12-31_kids_01_1.png" alt="Owala Kids FreeSip Insulated Stainless Steel Water Bottle (16 oz)" loading="lazy" />
+      <a class="card" data-cat="kids" data-search="owala kids freesip insulated stainless steel water bottle (16 oz) kids" href="p/2026-12-31_kids_01_1.html">
+        <div class="img-wrap">
+          <img src="pins/2026-12-31_kids_01_1.png" alt="Owala Kids FreeSip Insulated Stainless Steel Water Bottle (16 oz)" loading="lazy" />
+          <span class="badge-float" style="background:#ea580c">Kids</span>
+        </div>
         <div class="meta">
-          <span class="tag" style="background:#e84a27">Kids</span>
           <h3>Owala Kids FreeSip Insulated Stainless Steel Water Bottle (16 oz)</h3>
+          <div class="card-foot">
+            <span class="shop-link">View &amp; Shop on Amazon &rarr;</span>
+          </div>
         </div>
       </a>
   </main>
+  <div class="empty-state" id="empty-state">No matching finds yet. Try another keyword or switch category.</div>
+
   <footer>
-    <p>#ad #affiliate — As an Amazon Associate, I earn from qualifying purchases.</p>
-    <p><a href="privacy.html">Privacy Policy &amp; Disclosure</a> &bull; <a href="feed_kids.xml">Kids RSS</a> &bull; <a href="feed_pets.xml">Pets RSS</a></p>
+    <div class="foot-inner">
+      <div class="foot-brand">TopFinds<span>US</span></div>
+      <div class="foot-links">
+        <a href="privacy.html">Privacy Policy &amp; Disclosure</a>
+        <a href="feed_kids.xml">Kids RSS Feed</a>
+        <a href="feed_pets.xml">Pets RSS Feed</a>
+      </div>
+      <p class="disc-text">#ad #affiliate — As an Amazon Associate, I earn from qualifying purchases.</p>
+    </div>
   </footer>
+
   <script>
     const tabs = document.querySelectorAll('.tab');
-    const cards = document.querySelectorAll('#product-grid .card');
+    const cards = Array.from(document.querySelectorAll('#product-grid .card'));
+    const searchInput = document.getElementById('search-input');
+    const resultCount = document.getElementById('result-count');
+    const sectionTitle = document.getElementById('section-title');
+    const emptyState = document.getElementById('empty-state');
+    let activeCat = 'all';
+
+    function applyFilter() {
+      const q = (searchInput.value || '').trim().toLowerCase();
+      let visible = 0;
+      cards.forEach(c => {
+        const matchCat = (activeCat === 'all' || c.dataset.cat === activeCat);
+        const matchSearch = (!q || (c.dataset.search || '').includes(q));
+        if (matchCat && matchSearch) {
+          c.classList.remove('hidden');
+          visible++;
+        } else {
+          c.classList.add('hidden');
+        }
+      });
+      resultCount.textContent = 'Showing ' + visible + (visible === 1 ? ' item' : ' items');
+      emptyState.style.display = visible === 0 ? 'block' : 'none';
+    }
+
     tabs.forEach(btn => {
       btn.addEventListener('click', () => {
         tabs.forEach(t => t.classList.remove('active'));
         btn.classList.add('active');
-        const cat = btn.dataset.cat;
-        cards.forEach(c => {
-          if (cat === 'all' || c.dataset.cat === cat) {
-            c.classList.remove('hidden');
-          } else {
-            c.classList.add('hidden');
-          }
-        });
+        activeCat = btn.dataset.cat;
+        sectionTitle.textContent = activeCat === 'all' ? 'Featured Finds' : (activeCat.charAt(0).toUpperCase() + activeCat.slice(1) + ' Essentials');
+        applyFilter();
       });
     });
+
+    searchInput.addEventListener('input', applyFilter);
   </script>
 </body>
 </html>
