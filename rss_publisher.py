@@ -50,14 +50,19 @@ ALLOWED_IMG_EXTS = {".png", ".jpg", ".jpeg", ".webp"}
 
 def get_product_gallery(prod: Dict[str, Any]) -> List[str]:
     """
-    Returns strictly isolated relative image paths belonging ONLY to this product.
-    Sources (in order, deduplicated):
+    Returns UNLIMITED, strictly isolated relative image paths belonging ONLY to this product.
+    Zero cross-product mixing guaranteed!
+    Automatically checks (in order, deduplicated):
       1. prod["image_file"] (main product photo)
       2. prod["in_use_file"] (in-use / lifestyle photo)
       3. prod["gallery_images"] (optional explicit list in products.json)
-      4. assets/gallery/<product_id>/* (dedicated per-product folder — zero cross-product mixing!)
+      4. assets/gallery/<product_id>/* (dedicated per-product folder — unlimited photos)
+      5. assets/<board>/<product_id>/* (e.g., assets/kids/kids_01/* — unlimited photos)
+      6. Same folder as image_file where filename starts strictly with "<product_id>_" or "<product_id>-"
+         (strict delimiter ensures kids_01 never matches kids_010 or kids_02)
     """
     pid = str(prod.get("id", "")).strip()
+    board_slug = str(prod.get("board", "")).strip().lower()
     found: List[str] = []
     seen = set()
 
@@ -75,13 +80,30 @@ def get_product_gallery(prod: Dict[str, Any]) -> List[str]:
     for extra in (prod.get("gallery_images") or []):
         _add(extra)
 
-    # Strictly isolated per-product folder: assets/gallery/<product_id>/
-    if pid and "/" not in pid and "\\" not in pid and ".." not in pid:
-        gal_dir = ROOT / "assets" / "gallery" / pid
-        if gal_dir.exists() and gal_dir.is_dir():
-            for fp in sorted(gal_dir.iterdir(), key=lambda p: p.name.lower()):
-                if fp.is_file() and fp.suffix.lower() in ALLOWED_IMG_EXTS:
-                    _add(str(fp.relative_to(ROOT)))
+    safe_pid = bool(pid and "/" not in pid and "\\" not in pid and ".." not in pid)
+    if safe_pid:
+        # 4 & 5: Dedicated per-product folders (unlimited images)
+        candidate_dirs = [ROOT / "assets" / "gallery" / pid]
+        if board_slug and "/" not in board_slug and ".." not in board_slug:
+            candidate_dirs.append(ROOT / "assets" / board_slug / pid)
+
+        for gal_dir in candidate_dirs:
+            if gal_dir.exists() and gal_dir.is_dir():
+                for fp in sorted(gal_dir.iterdir(), key=lambda p: p.name.lower()):
+                    if fp.is_file() and fp.suffix.lower() in ALLOWED_IMG_EXTS:
+                        _add(str(fp.relative_to(ROOT)))
+
+        # 6: Strictly prefixed files in the same folder as image_file (e.g., kids_01_2.jpg, kids_01_3.png)
+        img_rel = str(prod.get("image_file", "")).strip()
+        if img_rel:
+            parent_dir = (ROOT / img_rel).parent
+            if parent_dir.exists() and parent_dir.is_dir():
+                pid_low = pid.lower()
+                for fp in sorted(parent_dir.iterdir(), key=lambda p: p.name.lower()):
+                    if fp.is_file() and fp.suffix.lower() in ALLOWED_IMG_EXTS:
+                        stem_low = fp.stem.lower()
+                        if stem_low == pid_low or stem_low.startswith(pid_low + "_") or stem_low.startswith(pid_low + "-"):
+                            _add(str(fp.relative_to(ROOT)))
 
     return found
 
@@ -100,25 +122,35 @@ def render_product_page(prod: Dict[str, Any], pin_uid: str, poster_rel: str) -> 
     aff_url = html.escape(prod["affiliate_url"])
     img_url = f"{SITE_URL}/{poster_rel}"
 
-    # Build strictly isolated gallery: Generated Poster + this product's own images only
+    # Build strictly isolated UNLIMITED gallery: Generated Poster + ALL of this product's own images
     gallery_rels: List[str] = [poster_rel]
     for rel in get_product_gallery(prod):
         if rel not in gallery_rels:
             gallery_rels.append(rel)
 
+    total_imgs = len(gallery_rels)
     thumbs_html = ""
-    if len(gallery_rels) > 1:
+    nav_arrows_html = ""
+    counter_html = ""
+    if total_imgs > 1:
         thumb_btns = []
         for idx, rel in enumerate(gallery_rels):
             active_cls = " active" if idx == 0 else ""
-            label = "Poster View" if idx == 0 else f"Photo {idx}"
+            label = "Poster" if idx == 0 else f"Photo {idx}"
             thumb_btns.append(
-                f'          <button type="button" class="thumb{active_cls}" data-src="../{html.escape(rel)}" aria-label="View {label}">'
+                f'          <button type="button" class="thumb{active_cls}" data-idx="{idx}" data-src="../{html.escape(rel)}" aria-label="View {label}">'
                 f'<img src="../{html.escape(rel)}" alt="{title_esc} — {label}" loading="lazy" /></button>'
             )
-        thumbs_html = f"""        <div class="thumb-strip" role="tablist" aria-label="Product Images">
+        thumbs_html = f"""        <div class="gallery-meta">
+          <span>{total_imgs} Product Photos</span>
+          <span class="zoom-hint">Click photo to zoom</span>
+        </div>
+        <div class="thumb-strip" role="tablist" aria-label="Product Images">
 {chr(10).join(thumb_btns)}
         </div>"""
+        nav_arrows_html = """          <button type="button" class="nav-arrow prev" id="gal-prev" aria-label="Previous photo">&#8249;</button>
+          <button type="button" class="nav-arrow next" id="gal-next" aria-label="Next photo">&#8250;</button>"""
+        counter_html = f'          <span class="img-counter" id="img-counter">1 / {total_imgs}</span>'
 
     doc = f"""<!DOCTYPE html>
 <html lang="en">
@@ -141,18 +173,29 @@ def render_product_page(prod: Dict[str, Any], pin_uid: str, poster_rel: str) -> 
     .brand span {{ color:#fb923c; }}
     .back-btn {{ color:#e2e8f0; text-decoration:none; font-size:14px; font-weight:600; background:rgba(255,255,255,0.1); padding:8px 16px; border-radius:999px; transition:background 0.15s; }}
     .back-btn:hover {{ background:rgba(255,255,255,0.2); }}
-    .container {{ max-width:1060px; margin:28px auto 48px; padding:0 18px; }}
+    .container {{ max-width:1080px; margin:28px auto 48px; padding:0 18px; }}
     .crumb {{ font-size:13px; color:#64748b; margin-bottom:16px; }}
     .crumb a {{ color:#475569; text-decoration:none; font-weight:600; }}
-    .product-shell {{ display:grid; grid-template-columns: minmax(290px, 430px) 1fr; gap:34px; background:#fff; border-radius:20px; padding:28px; box-shadow:0 10px 30px rgba(15,23,42,0.07); border:1px solid #e2e8f0; }}
-    .media-col {{ display:flex; flex-direction:column; align-items:center; gap:14px; }}
-    .stage {{ width:100%; max-width:410px; background:#f8fafc; border-radius:16px; border:1px solid #e2e8f0; overflow:hidden; display:flex; align-items:center; justify-content:center; min-height:360px; }}
-    .poster {{ width:100%; max-height:580px; object-fit:contain; display:block; transition:opacity 0.15s ease; }}
-    .thumb-strip {{ width:100%; max-width:410px; display:flex; gap:10px; overflow-x:auto; padding:4px 2px; }}
-    .thumb {{ flex:0 0 68px; height:68px; padding:2px; border:2px solid #e2e8f0; border-radius:10px; background:#fff; cursor:pointer; overflow:hidden; transition:border-color 0.15s, transform 0.15s; }}
+    .product-shell {{ display:grid; grid-template-columns: minmax(300px, 450px) 1fr; gap:34px; background:#fff; border-radius:20px; padding:28px; box-shadow:0 10px 30px rgba(15,23,42,0.07); border:1px solid #e2e8f0; }}
+    .media-col {{ display:flex; flex-direction:column; align-items:center; gap:12px; }}
+    .stage {{ position:relative; width:100%; max-width:440px; background:#f8fafc; border-radius:16px; border:1px solid #e2e8f0; overflow:hidden; display:flex; align-items:center; justify-content:center; min-height:380px; }}
+    .poster {{ width:100%; max-height:580px; object-fit:contain; display:block; cursor:zoom-in; transition:opacity 0.15s ease; }}
+    .nav-arrow {{ position:absolute; top:50%; transform:translateY(-50%); width:40px; height:40px; border-radius:999px; border:none; background:rgba(15,23,42,0.72); color:#fff; font-size:26px; line-height:1; cursor:pointer; display:flex; align-items:center; justify-content:center; transition:background 0.15s, transform 0.15s; z-index:4; }}
+    .nav-arrow:hover {{ background:rgba(249,115,22,0.95); transform:translateY(-50%) scale(1.06); }}
+    .nav-arrow.prev {{ left:10px; }}
+    .nav-arrow.next {{ right:10px; }}
+    .img-counter {{ position:absolute; bottom:10px; right:10px; background:rgba(15,23,42,0.78); color:#fff; font-size:12px; font-weight:700; padding:4px 11px; border-radius:999px; z-index:4; }}
+    .gallery-meta {{ width:100%; max-width:440px; display:flex; justify-content:space-between; align-items:center; font-size:12.5px; color:#64748b; font-weight:600; padding:0 2px; }}
+    .zoom-hint {{ color:#94a3b8; font-weight:500; }}
+    .thumb-strip {{ width:100%; max-width:440px; display:grid; grid-template-columns:repeat(auto-fill, minmax(64px, 1fr)); gap:8px; max-height:220px; overflow-y:auto; padding:4px 2px; }}
+    .thumb {{ aspect-ratio:1/1; padding:2px; border:2px solid #e2e8f0; border-radius:10px; background:#fff; cursor:pointer; overflow:hidden; transition:border-color 0.15s, transform 0.15s; }}
     .thumb:hover {{ border-color:#fb923c; transform:translateY(-1px); }}
     .thumb.active {{ border-color:#f97316; box-shadow:0 0 0 2px rgba(249,115,22,0.22); }}
     .thumb img {{ width:100%; height:100%; object-fit:cover; border-radius:7px; display:block; }}
+    /* Fullscreen Lightbox */
+    .lightbox {{ position:fixed; inset:0; background:rgba(15,23,42,0.92); display:none; align-items:center; justify-content:center; z-index:100; padding:24px; cursor:zoom-out; }}
+    .lightbox.open {{ display:flex; }}
+    .lightbox img {{ max-width:94vw; max-height:90vh; object-fit:contain; border-radius:12px; box-shadow:0 20px 50px rgba(0,0,0,0.5); }}
     .info-col {{ display:flex; flex-direction:column; justify-content:center; }}
     .cat-pill {{ display:inline-block; align-self:flex-start; background:{badge_bg}; color:{badge_fg}; padding:6px 14px; border-radius:999px; font-size:12px; font-weight:800; letter-spacing:0.5px; text-transform:uppercase; }}
     h1 {{ font-size:28px; line-height:1.25; margin:14px 0 10px; color:#0f172a; }}
@@ -185,7 +228,9 @@ def render_product_page(prod: Dict[str, Any], pin_uid: str, poster_rel: str) -> 
     <article class="product-shell">
       <div class="media-col">
         <div class="stage">
+{nav_arrows_html}
           <img id="main-gallery-img" class="poster" src="../{poster_rel}" alt="{title_esc}" />
+{counter_html}
         </div>
 {thumbs_html}
       </div>
@@ -207,19 +252,46 @@ def render_product_page(prod: Dict[str, Any], pin_uid: str, poster_rel: str) -> 
       </div>
     </article>
   </main>
+  <div class="lightbox" id="lightbox" aria-hidden="true">
+    <img id="lightbox-img" src="../{poster_rel}" alt="{title_esc}" />
+  </div>
   <footer>
     <p>&copy; TopFindsUS &bull; <a href="../privacy.html">Privacy Policy &amp; Disclosure</a> &bull; <a href="../index.html">Browse Storefront</a></p>
   </footer>
   <script>
     const mainImg = document.getElementById('main-gallery-img');
-    const thumbs = document.querySelectorAll('.thumb');
-    thumbs.forEach(btn => {{
-      btn.addEventListener('click', () => {{
-        thumbs.forEach(t => t.classList.remove('active'));
-        btn.classList.add('active');
-        mainImg.src = btn.dataset.src;
-      }});
+    const thumbs = Array.from(document.querySelectorAll('.thumb'));
+    const counter = document.getElementById('img-counter');
+    const prevBtn = document.getElementById('gal-prev');
+    const nextBtn = document.getElementById('gal-next');
+    const lightbox = document.getElementById('lightbox');
+    const lightboxImg = document.getElementById('lightbox-img');
+    let curIdx = 0;
+
+    function showIdx(idx) {{
+      if (!thumbs.length) return;
+      curIdx = (idx + thumbs.length) % thumbs.length;
+      thumbs.forEach((t, i) => t.classList.toggle('active', i === curIdx));
+      const src = thumbs[curIdx].dataset.src;
+      mainImg.src = src;
+      if (counter) counter.textContent = (curIdx + 1) + ' / ' + thumbs.length;
+    }}
+
+    thumbs.forEach((btn, i) => btn.addEventListener('click', () => showIdx(i)));
+    if (prevBtn) prevBtn.addEventListener('click', () => showIdx(curIdx - 1));
+    if (nextBtn) nextBtn.addEventListener('click', () => showIdx(curIdx + 1));
+
+    document.addEventListener('keydown', (e) => {{
+      if (e.key === 'ArrowLeft') showIdx(curIdx - 1);
+      if (e.key === 'ArrowRight') showIdx(curIdx + 1);
+      if (e.key === 'Escape') lightbox.classList.remove('open');
     }});
+
+    mainImg.addEventListener('click', () => {{
+      lightboxImg.src = mainImg.src;
+      lightbox.classList.add('open');
+    }});
+    lightbox.addEventListener('click', () => lightbox.classList.remove('open'));
   </script>
 </body>
 </html>
