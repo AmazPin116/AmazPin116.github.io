@@ -394,7 +394,7 @@ def fit_font(draw: ImageDraw.ImageDraw, text: str, max_w: int, start_size: int, 
     return f
 
 
-def render_pin_image(product: Dict[str, Any], out_path: Path) -> Path:
+def render_pin_image(product: Dict[str, Any], out_path: Path, source_image_override: Any = None) -> Path:
     """
     Renders a bold, agency-grade 1000x1500 (2:3) Commercial Product Poster Ad:
     - Uses Studio Spotlight Seamless Blend (NO white box, ZERO eaten pixels on white products!)
@@ -402,7 +402,7 @@ def render_pin_image(product: Dict[str, Any], out_path: Path) -> Path:
     - No awkward watermarks, generous text padding, and readable #ad #affiliate pill
     """
     custom_poster = ROOT / "assets" / "posters" / f"{product.get('id', '')}.png"
-    if custom_poster.exists() and custom_poster.is_file():
+    if not source_image_override and custom_poster.exists() and custom_poster.is_file():
         im = Image.open(custom_poster).convert("RGB")
         if im.size != (1000, 1500):
             im = im.resize((1000, 1500), Image.Resampling.LANCZOS)
@@ -418,7 +418,11 @@ def render_pin_image(product: Dict[str, Any], out_path: Path) -> Path:
     pal = palettes[seed_num % len(palettes)]
     style_idx = seed_num % 4
 
-    img_path = ROOT / product.get("image_file", "")
+    if source_image_override:
+        cand = Path(source_image_override)
+        img_path = cand if cand.is_absolute() else (ROOT / cand)
+    else:
+        img_path = ROOT / product.get("image_file", "")
     prod_rgb, is_white_studio = (None, False)
     if img_path.exists() and img_path.is_file():
         prod_rgb, is_white_studio = load_product_image(img_path, max_w=680, max_h=600)
