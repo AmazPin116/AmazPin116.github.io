@@ -147,7 +147,7 @@ def get_theme(board: str) -> Dict[str, Any]:
             "pill_text": (175, 48, 18),
             "dark_text": (28, 25, 23),
             "sub_text": (82, 74, 68),
-            "badge_label": "DAILY SMART FINDS  •  KIDS MUST-HAVE",
+            "badge_label": "TOPFINDSUS  •  KIDS MUST-HAVE",
         }
     return {
         "top_bg": (236, 247, 242),
@@ -160,7 +160,7 @@ def get_theme(board: str) -> Dict[str, Any]:
         "pill_text": (14, 88, 62),
         "dark_text": (20, 31, 27),
         "sub_text": (65, 82, 75),
-        "badge_label": "DAILY SMART FINDS  •  PET ESSENTIALS",
+        "badge_label": "TOPFINDSUS  •  PET ESSENTIALS",
     }
 
 
@@ -226,10 +226,15 @@ def render_pin_image(product: Dict[str, Any], out_path: Path) -> Path:
     fy = 1134
     for feat in features:
         pill_text = f"+  {feat}"
-        pw = min(820, int(draw.textlength(pill_text, font=font_feat)) + 52)
+        f_sz = 24
+        f_cur = get_font(f_sz, bold=True)
+        while draw.textlength(pill_text, font=f_cur) > 760 and f_sz > 18:
+            f_sz -= 2
+            f_cur = get_font(f_sz, bold=True)
+        pw = min(840, int(draw.textlength(pill_text, font=f_cur)) + 52)
         px0 = (W - pw) // 2
         draw.rounded_rectangle([px0, fy - 23, px0 + pw, fy + 23], radius=23, fill=(255, 255, 255, 240), outline=theme["accent"], width=2)
-        draw.text((W // 2, fy), pill_text, fill=theme["pill_text"], font=font_feat, anchor="mm")
+        draw.text((W // 2, fy), pill_text, fill=theme["pill_text"], font=f_cur, anchor="mm")
         fy += 58
 
     # CTA button

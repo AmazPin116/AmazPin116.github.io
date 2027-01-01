@@ -21,7 +21,7 @@ from typing import Any, Dict, List
 import pinterest_automation as pa
 
 ROOT = Path(__file__).resolve().parent
-SITE_URL = "https://amazpin116.github.io/topfindsus.github.io"
+SITE_URL = "https://amazpin116.github.io"
 PINTEREST_VERIFY_CODE = "b649fa74236e7bfa617d0930c5808686"
 PRODUCTS_FILE = ROOT / "products.json"
 STATE_FILE = ROOT / "state.json"
@@ -85,7 +85,7 @@ def render_product_page(prod: Dict[str, Any], pin_uid: str, poster_rel: str) -> 
 </head>
 <body>
   <div class="wrap">
-    <span class="badge">DAILY SMART FINDS USA &bull; {html.escape(prod.get("board", "Finds").upper())}</span>
+    <span class="badge">TOPFINDSUS &bull; {html.escape(prod.get("board", "Finds").upper())}</span>
     <h1>{title_esc}</h1>
     <p class="hook">{hook_esc}</p>
     <img class="poster" src="../{poster_rel}" alt="{title_esc}" />
@@ -282,9 +282,38 @@ def publish_product(prod: Dict[str, Any], state: Dict[str, Any], today_str: str,
     print(f"[RSS] Added {pin_uid} to {board} feed ({item['page_url']})")
 
 
+def repair_existing(products: List[Dict[str, Any]], state: Dict[str, Any]) -> None:
+    """Re-renders all existing pin images, landing pages, URLs, RSS feeds, and index.html."""
+    prod_map = {p["id"]: p for p in products}
+    rss_items = state.get("rss_items", {})
+    repaired = 0
+    for board, items in rss_items.items():
+        for it in items:
+            pid = it.get("product_id")
+            prod = prod_map.get(pid)
+            if not prod:
+                continue
+            pin_uid = it["pin_uid"]
+            poster_path = PINS_DIR / f"{pin_uid}.png"
+            pa.render_pin_image(prod, poster_path)
+            poster_rel = f"pins/{pin_uid}.png"
+            page_path = render_product_page(prod, pin_uid, poster_rel)
+            page_rel = f"p/{page_path.name}"
+
+            it["title"] = prod["title"][:100]
+            it["description"] = pa.build_policy_description(prod)
+            it["page_rel"] = page_rel
+            it["page_url"] = f"{SITE_URL}/{page_rel}"
+            it["image_rel"] = poster_rel
+            it["image_url"] = f"{SITE_URL}/{poster_rel}"
+            it["image_bytes"] = poster_path.stat().st_size
+            repaired += 1
+    print(f"[Repair] Re-rendered {repaired} existing pin(s) & updated all URLs to {SITE_URL}")
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description="TopFindsUS RSS Auto-Publisher")
-    parser.add_argument("--mode", choices=["init", "daily", "force"], default="daily")
+    parser.add_argument("--mode", choices=["init", "daily", "force", "repair"], default="daily")
     args = parser.parse_args()
 
     products = load_json(PRODUCTS_FILE, [])
@@ -295,7 +324,9 @@ def main() -> None:
     now_ist = dt.datetime.now(IST)
     today_str = now_ist.strftime("%Y-%m-%d")
 
-    if args.mode == "init":
+    if args.mode == "repair":
+        repair_existing(products, state)
+    elif args.mode == "init":
         kids_p = next(p for p in products if p["board"] == "Kids")
         pets_p = next(p for p in products if p["board"] == "Pets")
         publish_product(kids_p, state, today_str, 1, make_video=False)
