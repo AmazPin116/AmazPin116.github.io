@@ -19,18 +19,29 @@
     .brand span { color:#fb923c; }
     .back-btn { color:#e2e8f0; text-decoration:none; font-size:14px; font-weight:600; background:rgba(255,255,255,0.1); padding:8px 16px; border-radius:999px; transition:background 0.15s; }
     .back-btn:hover { background:rgba(255,255,255,0.2); }
-    .container { max-width:1060px; margin:28px auto 48px; padding:0 18px; }
+    .container { max-width:1080px; margin:28px auto 48px; padding:0 18px; }
     .crumb { font-size:13px; color:#64748b; margin-bottom:16px; }
     .crumb a { color:#475569; text-decoration:none; font-weight:600; }
-    .product-shell { display:grid; grid-template-columns: minmax(290px, 430px) 1fr; gap:34px; background:#fff; border-radius:20px; padding:28px; box-shadow:0 10px 30px rgba(15,23,42,0.07); border:1px solid #e2e8f0; }
-    .media-col { display:flex; flex-direction:column; align-items:center; gap:14px; }
-    .stage { width:100%; max-width:410px; background:#f8fafc; border-radius:16px; border:1px solid #e2e8f0; overflow:hidden; display:flex; align-items:center; justify-content:center; min-height:360px; }
-    .poster { width:100%; max-height:580px; object-fit:contain; display:block; transition:opacity 0.15s ease; }
-    .thumb-strip { width:100%; max-width:410px; display:flex; gap:10px; overflow-x:auto; padding:4px 2px; }
-    .thumb { flex:0 0 68px; height:68px; padding:2px; border:2px solid #e2e8f0; border-radius:10px; background:#fff; cursor:pointer; overflow:hidden; transition:border-color 0.15s, transform 0.15s; }
+    .product-shell { display:grid; grid-template-columns: minmax(300px, 450px) 1fr; gap:34px; background:#fff; border-radius:20px; padding:28px; box-shadow:0 10px 30px rgba(15,23,42,0.07); border:1px solid #e2e8f0; }
+    .media-col { display:flex; flex-direction:column; align-items:center; gap:12px; }
+    .stage { position:relative; width:100%; max-width:440px; background:#f8fafc; border-radius:16px; border:1px solid #e2e8f0; overflow:hidden; display:flex; align-items:center; justify-content:center; min-height:380px; }
+    .poster { width:100%; max-height:580px; object-fit:contain; display:block; cursor:zoom-in; transition:opacity 0.15s ease; }
+    .nav-arrow { position:absolute; top:50%; transform:translateY(-50%); width:40px; height:40px; border-radius:999px; border:none; background:rgba(15,23,42,0.72); color:#fff; font-size:26px; line-height:1; cursor:pointer; display:flex; align-items:center; justify-content:center; transition:background 0.15s, transform 0.15s; z-index:4; }
+    .nav-arrow:hover { background:rgba(249,115,22,0.95); transform:translateY(-50%) scale(1.06); }
+    .nav-arrow.prev { left:10px; }
+    .nav-arrow.next { right:10px; }
+    .img-counter { position:absolute; bottom:10px; right:10px; background:rgba(15,23,42,0.78); color:#fff; font-size:12px; font-weight:700; padding:4px 11px; border-radius:999px; z-index:4; }
+    .gallery-meta { width:100%; max-width:440px; display:flex; justify-content:space-between; align-items:center; font-size:12.5px; color:#64748b; font-weight:600; padding:0 2px; }
+    .zoom-hint { color:#94a3b8; font-weight:500; }
+    .thumb-strip { width:100%; max-width:440px; display:grid; grid-template-columns:repeat(auto-fill, minmax(64px, 1fr)); gap:8px; max-height:220px; overflow-y:auto; padding:4px 2px; }
+    .thumb { aspect-ratio:1/1; padding:2px; border:2px solid #e2e8f0; border-radius:10px; background:#fff; cursor:pointer; overflow:hidden; transition:border-color 0.15s, transform 0.15s; }
     .thumb:hover { border-color:#fb923c; transform:translateY(-1px); }
     .thumb.active { border-color:#f97316; box-shadow:0 0 0 2px rgba(249,115,22,0.22); }
     .thumb img { width:100%; height:100%; object-fit:cover; border-radius:7px; display:block; }
+    /* Fullscreen Lightbox */
+    .lightbox { position:fixed; inset:0; background:rgba(15,23,42,0.92); display:none; align-items:center; justify-content:center; z-index:100; padding:24px; cursor:zoom-out; }
+    .lightbox.open { display:flex; }
+    .lightbox img { max-width:94vw; max-height:90vh; object-fit:contain; border-radius:12px; box-shadow:0 20px 50px rgba(0,0,0,0.5); }
     .info-col { display:flex; flex-direction:column; justify-content:center; }
     .cat-pill { display:inline-block; align-self:flex-start; background:#ccfbf1; color:#115e59; padding:6px 14px; border-radius:999px; font-size:12px; font-weight:800; letter-spacing:0.5px; text-transform:uppercase; }
     h1 { font-size:28px; line-height:1.25; margin:14px 0 10px; color:#0f172a; }
@@ -63,12 +74,19 @@
     <article class="product-shell">
       <div class="media-col">
         <div class="stage">
+          <button type="button" class="nav-arrow prev" id="gal-prev" aria-label="Previous photo">&#8249;</button>
+          <button type="button" class="nav-arrow next" id="gal-next" aria-label="Next photo">&#8250;</button>
           <img id="main-gallery-img" class="poster" src="../pins/2026-12-31_pets_07_1.png" alt="LickiMat Classic Soother Slow Feeder Treat Mat" />
+          <span class="img-counter" id="img-counter">1 / 3</span>
+        </div>
+        <div class="gallery-meta">
+          <span>3 Product Photos</span>
+          <span class="zoom-hint">Click photo to zoom</span>
         </div>
         <div class="thumb-strip" role="tablist" aria-label="Product Images">
-          <button type="button" class="thumb active" data-src="../pins/2026-12-31_pets_07_1.png" aria-label="View Poster View"><img src="../pins/2026-12-31_pets_07_1.png" alt="LickiMat Classic Soother Slow Feeder Treat Mat — Poster View" loading="lazy" /></button>
-          <button type="button" class="thumb" data-src="../assets/products/pets_07.jpg" aria-label="View Photo 1"><img src="../assets/products/pets_07.jpg" alt="LickiMat Classic Soother Slow Feeder Treat Mat — Photo 1" loading="lazy" /></button>
-          <button type="button" class="thumb" data-src="../assets/products_in_use/pets_07.jpg" aria-label="View Photo 2"><img src="../assets/products_in_use/pets_07.jpg" alt="LickiMat Classic Soother Slow Feeder Treat Mat — Photo 2" loading="lazy" /></button>
+          <button type="button" class="thumb active" data-idx="0" data-src="../pins/2026-12-31_pets_07_1.png" aria-label="View Poster"><img src="../pins/2026-12-31_pets_07_1.png" alt="LickiMat Classic Soother Slow Feeder Treat Mat — Poster" loading="lazy" /></button>
+          <button type="button" class="thumb" data-idx="1" data-src="../assets/products/pets_07.jpg" aria-label="View Photo 1"><img src="../assets/products/pets_07.jpg" alt="LickiMat Classic Soother Slow Feeder Treat Mat — Photo 1" loading="lazy" /></button>
+          <button type="button" class="thumb" data-idx="2" data-src="../assets/products_in_use/pets_07.jpg" aria-label="View Photo 2"><img src="../assets/products_in_use/pets_07.jpg" alt="LickiMat Classic Soother Slow Feeder Treat Mat — Photo 2" loading="lazy" /></button>
         </div>
       </div>
       <div class="info-col">
@@ -89,19 +107,46 @@
       </div>
     </article>
   </main>
+  <div class="lightbox" id="lightbox" aria-hidden="true">
+    <img id="lightbox-img" src="../pins/2026-12-31_pets_07_1.png" alt="LickiMat Classic Soother Slow Feeder Treat Mat" />
+  </div>
   <footer>
     <p>&copy; TopFindsUS &bull; <a href="../privacy.html">Privacy Policy &amp; Disclosure</a> &bull; <a href="../index.html">Browse Storefront</a></p>
   </footer>
   <script>
     const mainImg = document.getElementById('main-gallery-img');
-    const thumbs = document.querySelectorAll('.thumb');
-    thumbs.forEach(btn => {
-      btn.addEventListener('click', () => {
-        thumbs.forEach(t => t.classList.remove('active'));
-        btn.classList.add('active');
-        mainImg.src = btn.dataset.src;
-      });
+    const thumbs = Array.from(document.querySelectorAll('.thumb'));
+    const counter = document.getElementById('img-counter');
+    const prevBtn = document.getElementById('gal-prev');
+    const nextBtn = document.getElementById('gal-next');
+    const lightbox = document.getElementById('lightbox');
+    const lightboxImg = document.getElementById('lightbox-img');
+    let curIdx = 0;
+
+    function showIdx(idx) {
+      if (!thumbs.length) return;
+      curIdx = (idx + thumbs.length) % thumbs.length;
+      thumbs.forEach((t, i) => t.classList.toggle('active', i === curIdx));
+      const src = thumbs[curIdx].dataset.src;
+      mainImg.src = src;
+      if (counter) counter.textContent = (curIdx + 1) + ' / ' + thumbs.length;
+    }
+
+    thumbs.forEach((btn, i) => btn.addEventListener('click', () => showIdx(i)));
+    if (prevBtn) prevBtn.addEventListener('click', () => showIdx(curIdx - 1));
+    if (nextBtn) nextBtn.addEventListener('click', () => showIdx(curIdx + 1));
+
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'ArrowLeft') showIdx(curIdx - 1);
+      if (e.key === 'ArrowRight') showIdx(curIdx + 1);
+      if (e.key === 'Escape') lightbox.classList.remove('open');
     });
+
+    mainImg.addEventListener('click', () => {
+      lightboxImg.src = mainImg.src;
+      lightbox.classList.add('open');
+    });
+    lightbox.addEventListener('click', () => lightbox.classList.remove('open'));
   </script>
 </body>
 </html>
