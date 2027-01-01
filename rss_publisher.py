@@ -48,8 +48,10 @@ def save_json(path: Path, data: Any) -> None:
 def render_product_page(prod: Dict[str, Any], pin_uid: str, poster_rel: str) -> Path:
     PAGES_DIR.mkdir(parents=True, exist_ok=True)
     page_path = PAGES_DIR / f"{pin_uid}.html"
-    accent = "#e84a27" if prod.get("board") == "Kids" else "#127452"
-    bg_soft = "#fff7f2" if prod.get("board") == "Kids" else "#f2fbf7"
+    board = prod.get("board", "Finds")
+    accent = "#ea580c" if board == "Kids" else "#0f766e"
+    badge_bg = "#ffedd5" if board == "Kids" else "#ccfbf1"
+    badge_fg = "#9a3412" if board == "Kids" else "#115e59"
     feats_html = "".join(f"<li>{html.escape(f)}</li>" for f in (prod.get("features") or []))
     title_esc = html.escape(prod["title"])
     hook_esc = html.escape(prod.get("hook", prod["title"]))
@@ -70,31 +72,74 @@ def render_product_page(prod: Dict[str, Any], pin_uid: str, poster_rel: str) -> 
   <meta property="og:image" content="{img_url}" />
   <meta property="og:type" content="product" />
   <style>
-    body {{ margin:0; font-family: system-ui, -apple-system, sans-serif; background:{bg_soft}; color:#1f2937; }}
-    .wrap {{ max-width:680px; margin:28px auto; padding:24px; background:#fff; border-radius:20px; box-shadow:0 12px 32px rgba(0,0,0,0.08); }}
-    .badge {{ display:inline-block; background:{accent}; color:#fff; padding:6px 14px; border-radius:999px; font-size:13px; font-weight:700; letter-spacing:0.4px; }}
-    h1 {{ font-size:26px; margin:14px 0 8px; line-height:1.25; }}
-    .hook {{ color:{accent}; font-weight:700; font-size:18px; margin:0 0 16px; }}
-    .poster {{ width:100%; max-width:460px; display:block; margin:18px auto; border-radius:16px; box-shadow:0 8px 24px rgba(0,0,0,0.12); }}
-    ul {{ padding-left:20px; line-height:1.7; font-weight:500; }}
-    .cta {{ display:block; text-align:center; background:{accent}; color:#fff; text-decoration:none; font-weight:800; font-size:19px; padding:16px 24px; border-radius:999px; margin:22px 0 14px; }}
-    .cta:hover {{ opacity:0.92; }}
-    .disc {{ font-size:12px; color:#6b7280; text-align:center; margin-top:14px; }}
-    .back {{ display:inline-block; margin-top:16px; color:{accent}; text-decoration:none; font-weight:600; font-size:14px; }}
+    * {{ box-sizing: border-box; }}
+    body {{ margin:0; font-family: Inter, system-ui, -apple-system, sans-serif; background:#f1f5f9; color:#0f172a; }}
+    .topbar {{ position:sticky; top:0; z-index:40; background:#0f172a; color:#fff; padding:14px 20px; border-bottom:1px solid rgba(255,255,255,0.08); }}
+    .topbar-inner {{ max-width:1080px; margin:0 auto; display:flex; align-items:center; justify-content:space-between; gap:16px; }}
+    .brand {{ display:flex; align-items:center; gap:8px; text-decoration:none; color:#fff; font-weight:800; font-size:20px; letter-spacing:-0.3px; }}
+    .brand span {{ color:#fb923c; }}
+    .back-btn {{ color:#e2e8f0; text-decoration:none; font-size:14px; font-weight:600; background:rgba(255,255,255,0.1); padding:8px 16px; border-radius:999px; transition:background 0.15s; }}
+    .back-btn:hover {{ background:rgba(255,255,255,0.2); }}
+    .container {{ max-width:1040px; margin:28px auto 48px; padding:0 18px; }}
+    .crumb {{ font-size:13px; color:#64748b; margin-bottom:16px; }}
+    .crumb a {{ color:#475569; text-decoration:none; font-weight:600; }}
+    .product-shell {{ display:grid; grid-template-columns: minmax(280px, 420px) 1fr; gap:34px; background:#fff; border-radius:20px; padding:28px; box-shadow:0 10px 30px rgba(15,23,42,0.07); border:1px solid #e2e8f0; }}
+    .media-col {{ display:flex; align-items:flex-start; justify-content:center; }}
+    .poster {{ width:100%; max-width:400px; border-radius:16px; box-shadow:0 12px 28px rgba(15,23,42,0.12); display:block; }}
+    .info-col {{ display:flex; flex-direction:column; justify-content:center; }}
+    .cat-pill {{ display:inline-block; align-self:flex-start; background:{badge_bg}; color:{badge_fg}; padding:6px 14px; border-radius:999px; font-size:12px; font-weight:800; letter-spacing:0.5px; text-transform:uppercase; }}
+    h1 {{ font-size:28px; line-height:1.25; margin:14px 0 10px; color:#0f172a; }}
+    .hook {{ color:{accent}; font-weight:700; font-size:17px; margin:0 0 16px; }}
+    .desc {{ font-size:15px; line-height:1.65; color:#334155; margin:0 0 20px; }}
+    .highlights {{ background:#f8fafc; border:1px solid #e2e8f0; border-radius:14px; padding:18px 20px; margin-bottom:24px; }}
+    .highlights h2 {{ font-size:14px; text-transform:uppercase; letter-spacing:0.5px; color:#475569; margin:0 0 10px; }}
+    .highlights ul {{ margin:0; padding-left:20px; line-height:1.8; color:#1e293b; font-weight:500; font-size:15px; }}
+    .cta {{ display:flex; align-items:center; justify-content:center; gap:8px; background:linear-gradient(135deg, #f97316, #ea580c); color:#fff; text-decoration:none; font-weight:800; font-size:18px; padding:17px 26px; border-radius:14px; box-shadow:0 8px 20px rgba(234,88,12,0.28); transition:transform 0.15s, box-shadow 0.15s; }}
+    .cta:hover {{ transform:translateY(-2px); box-shadow:0 12px 24px rgba(234,88,12,0.36); }}
+    .trust-note {{ display:flex; flex-wrap:wrap; gap:14px; margin-top:16px; font-size:12.5px; color:#64748b; }}
+    .disc {{ margin-top:20px; padding-top:16px; border-top:1px solid #e2e8f0; font-size:12px; color:#64748b; line-height:1.5; }}
+    footer {{ text-align:center; padding:26px 20px; background:#0f172a; color:#94a3b8; font-size:13px; }}
+    footer a {{ color:#fb923c; text-decoration:none; }}
+    @media (max-width: 780px) {{
+      .product-shell {{ grid-template-columns: 1fr; padding:20px; gap:22px; }}
+      h1 {{ font-size:23px; }}
+    }}
   </style>
 </head>
 <body>
-  <div class="wrap">
-    <span class="badge">TOPFINDSUS &bull; {html.escape(prod.get("board", "Finds").upper())}</span>
-    <h1>{title_esc}</h1>
-    <p class="hook">{hook_esc}</p>
-    <img class="poster" src="../{poster_rel}" alt="{title_esc}" />
-    <p>{desc_esc}</p>
-    <ul>{feats_html}</ul>
-    <a class="cta" href="{aff_url}" target="_blank" rel="nofollow sponsored noopener">Shop on Amazon &rarr;</a>
-    <p class="disc">{html.escape(AFFILIATE_DISCLOSURE)}</p>
-    <a class="back" href="../index.html">&larr; Browse More Smart Finds</a>
-  </div>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a class="brand" href="../index.html">TopFinds<span>US</span></a>
+      <a class="back-btn" href="../index.html">&larr; All Finds</a>
+    </div>
+  </header>
+  <main class="container">
+    <div class="crumb"><a href="../index.html">Home</a> &rsaquo; {html.escape(board)} &rsaquo; Product Details</div>
+    <article class="product-shell">
+      <div class="media-col">
+        <img class="poster" src="../{poster_rel}" alt="{title_esc}" />
+      </div>
+      <div class="info-col">
+        <span class="cat-pill">TopFindsUS &bull; {html.escape(board)} Pick</span>
+        <h1>{title_esc}</h1>
+        <p class="hook">{hook_esc}</p>
+        <p class="desc">{desc_esc}</p>
+        <div class="highlights">
+          <h2>Why Shoppers Love It</h2>
+          <ul>{feats_html}</ul>
+        </div>
+        <a class="cta" href="{aff_url}" target="_blank" rel="nofollow sponsored noopener">Check Price &amp; Shop on Amazon &rarr;</a>
+        <div class="trust-note">
+          <span>&#10003; Opens directly on Amazon.com</span>
+          <span>&#10003; Curated everyday essential</span>
+        </div>
+        <p class="disc">{html.escape(AFFILIATE_DISCLOSURE)}</p>
+      </div>
+    </article>
+  </main>
+  <footer>
+    <p>&copy; TopFindsUS &bull; <a href="../privacy.html">Privacy Policy &amp; Disclosure</a> &bull; <a href="../index.html">Browse Storefront</a></p>
+  </footer>
 </body>
 </html>
 """
@@ -150,24 +195,31 @@ def write_index_html(rss_items: Dict[str, List[Dict[str, Any]]]) -> None:
         all_items.extend(rss_items.get(b, [])[:24])
     all_items.sort(key=lambda x: x.get("created_iso", ""), reverse=True)
 
-    # Dynamic category tabs (All + every active board like Kids, Pets, Home, etc.)
-    tabs = [f'    <button class="tab active" data-cat="all">All Finds ({len(all_items)})</button>']
+    # Dynamic category buttons (All + every active board like Kids, Pets, Home, etc.)
+    tabs = [f'      <button class="tab active" data-cat="all">All Finds <span class="cnt">{len(all_items)}</span></button>']
     for b in boards:
         cnt = len(rss_items.get(b, [])[:24])
-        tabs.append(f'    <button class="tab" data-cat="{html.escape(b.lower())}">{html.escape(b)} ({cnt})</button>')
+        tabs.append(f'      <button class="tab" data-cat="{html.escape(b.lower())}">{html.escape(b)} <span class="cnt">{cnt}</span></button>')
 
     cards = []
     for it in all_items[:48]:
         rel_img = it["image_rel"]
         rel_page = it["page_rel"]
         b_name = it.get("board", "Finds")
-        badge_bg = "#e84a27" if b_name == "Kids" else ("#127452" if b_name == "Pets" else "#2563eb")
+        badge_bg = "#ea580c" if b_name == "Kids" else ("#0f766e" if b_name == "Pets" else "#2563eb")
+        title_clean = html.escape(it["title"])
+        search_key = html.escape(f"{it['title']} {b_name}".lower())
         cards.append(
-            f"""      <a class="card" data-cat="{html.escape(b_name.lower())}" href="{rel_page}">
-        <img src="{rel_img}" alt="{html.escape(it['title'])}" loading="lazy" />
+            f"""      <a class="card" data-cat="{html.escape(b_name.lower())}" data-search="{search_key}" href="{rel_page}">
+        <div class="img-wrap">
+          <img src="{rel_img}" alt="{title_clean}" loading="lazy" />
+          <span class="badge-float" style="background:{badge_bg}">{html.escape(b_name)}</span>
+        </div>
         <div class="meta">
-          <span class="tag" style="background:{badge_bg}">{html.escape(b_name)}</span>
-          <h3>{html.escape(it['title'])}</h3>
+          <h3>{title_clean}</h3>
+          <div class="card-foot">
+            <span class="shop-link">View &amp; Shop on Amazon &rarr;</span>
+          </div>
         </div>
       </a>"""
         )
@@ -178,61 +230,151 @@ def write_index_html(rss_items: Dict[str, List[Dict[str, Any]]]) -> None:
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="p:domain_verify" content="{PINTEREST_VERIFY_CODE}"/>
-  <title>TopFindsUS — Kids &amp; Pets Essentials</title>
-  <meta name="description" content="Curated everyday Amazon finds for Kids and Pets by TopFindsUS." />
+  <title>TopFindsUS — Curated Everyday Amazon Finds</title>
+  <meta name="description" content="Shop curated, practical everyday Amazon finds for Kids, Pets, and Home by TopFindsUS." />
   <style>
-    body {{ margin:0; font-family: system-ui, -apple-system, sans-serif; background:#faf7f4; color:#1f2937; }}
-    header {{ background:linear-gradient(135deg, #e84a27, #127452); color:#fff; padding:38px 20px 30px; text-align:center; }}
-    header h1 {{ margin:0 0 8px; font-size:32px; }}
-    header p {{ margin:0; opacity:0.95; font-size:16px; }}
-    .tabs {{ display:flex; flex-wrap:wrap; justify-content:center; gap:10px; max-width:1120px; margin:24px auto 0; padding:0 20px; }}
-    .tab {{ border:2px solid #e5e7eb; background:#fff; color:#374151; font-size:14px; font-weight:700; padding:10px 22px; border-radius:999px; cursor:pointer; transition:all 0.15s ease; }}
-    .tab:hover {{ border-color:#e84a27; color:#e84a27; }}
-    .tab.active {{ background:#111827; border-color:#111827; color:#fff; }}
-    .grid {{ max-width:1120px; margin:26px auto 36px; padding:0 20px; display:grid; grid-template-columns:repeat(auto-fill, minmax(240px, 1fr)); gap:22px; }}
-    .card {{ background:#fff; border-radius:16px; overflow:hidden; text-decoration:none; color:inherit; box-shadow:0 6px 18px rgba(0,0,0,0.06); transition:transform 0.15s ease; }}
-    .card:hover {{ transform:translateY(-4px); }}
+    * {{ box-sizing: border-box; }}
+    body {{ margin:0; font-family: Inter, system-ui, -apple-system, sans-serif; background:#f1f5f9; color:#0f172a; }}
+    /* Sticky Modern Storefront Navbar */
+    .navbar {{ position:sticky; top:0; z-index:50; background:#0f172a; color:#fff; box-shadow:0 4px 16px rgba(15,23,42,0.18); }}
+    .nav-main {{ max-width:1240px; margin:0 auto; padding:12px 20px; display:flex; align-items:center; gap:18px; flex-wrap:wrap; }}
+    .logo {{ text-decoration:none; color:#fff; font-weight:900; font-size:23px; letter-spacing:-0.5px; display:flex; align-items:center; gap:6px; white-space:nowrap; }}
+    .logo .accent {{ color:#fb923c; }}
+    .logo .sub {{ font-size:11px; font-weight:700; background:rgba(251,146,60,0.18); color:#fdba74; padding:2px 8px; border-radius:999px; margin-left:4px; }}
+    .search-box {{ flex:1; min-width:220px; display:flex; align-items:center; background:#fff; border-radius:10px; overflow:hidden; border:2px solid transparent; transition:border-color 0.15s; }}
+    .search-box:focus-within {{ border-color:#fb923c; }}
+    .search-box input {{ flex:1; border:none; outline:none; padding:11px 14px; font-size:14.5px; color:#0f172a; background:transparent; }}
+    .search-box .s-icon {{ padding:0 14px; background:#f97316; color:#fff; font-weight:700; font-size:14px; height:42px; display:flex; align-items:center; }}
+    .nav-catbar {{ background:#1e293b; border-top:1px solid rgba(255,255,255,0.06); }}
+    .tabs {{ max-width:1240px; margin:0 auto; padding:10px 20px; display:flex; align-items:center; gap:10px; overflow-x:auto; }}
+    .tab {{ border:1px solid rgba(255,255,255,0.14); background:transparent; color:#e2e8f0; font-size:13.5px; font-weight:700; padding:7px 16px; border-radius:999px; cursor:pointer; white-space:nowrap; transition:all 0.15s ease; display:flex; align-items:center; gap:6px; }}
+    .tab:hover {{ border-color:#fb923c; color:#fff; }}
+    .tab.active {{ background:#f97316; border-color:#f97316; color:#fff; }}
+    .tab .cnt {{ font-size:11.5px; background:rgba(0,0,0,0.22); padding:2px 7px; border-radius:999px; }}
+    /* Compact Storefront Hero */
+    .hero {{ background:linear-gradient(120deg, #0f172a 0%, #1e293b 52%, #0f766e 100%); color:#fff; padding:30px 20px; }}
+    .hero-inner {{ max-width:1240px; margin:0 auto; display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:18px; }}
+    .hero h1 {{ margin:0 0 6px; font-size:28px; letter-spacing:-0.4px; }}
+    .hero p {{ margin:0; color:#cbd5e1; font-size:15px; max-width:620px; }}
+    .trust-row {{ display:flex; flex-wrap:wrap; gap:10px; }}
+    .trust-pill {{ background:rgba(255,255,255,0.1); border:1px solid rgba(255,255,255,0.14); padding:8px 14px; border-radius:10px; font-size:12.5px; font-weight:600; color:#f8fafc; }}
+    /* Product Grid */
+    .section-bar {{ max-width:1240px; margin:24px auto 0; padding:0 20px; display:flex; align-items:center; justify-content:space-between; }}
+    .section-bar h2 {{ margin:0; font-size:19px; color:#0f172a; }}
+    .result-count {{ font-size:13px; color:#64748b; font-weight:600; }}
+    .grid {{ max-width:1240px; margin:16px auto 48px; padding:0 20px; display:grid; grid-template-columns:repeat(auto-fill, minmax(260px, 1fr)); gap:22px; }}
+    .card {{ background:#fff; border-radius:16px; overflow:hidden; text-decoration:none; color:inherit; border:1px solid #e2e8f0; box-shadow:0 4px 14px rgba(15,23,42,0.05); display:flex; flex-direction:column; transition:transform 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease; }}
+    .card:hover {{ transform:translateY(-4px); box-shadow:0 14px 28px rgba(15,23,42,0.11); border-color:#cbd5e1; }}
     .card.hidden {{ display:none; }}
-    .card img {{ width:100%; aspect-ratio:2/3; object-fit:cover; display:block; }}
-    .meta {{ padding:14px; }}
-    .tag {{ display:inline-block; color:#fff; font-size:11px; font-weight:700; padding:3px 10px; border-radius:999px; text-transform:uppercase; }}
-    .meta h3 {{ margin:8px 0 0; font-size:15px; line-height:1.35; }}
-    footer {{ text-align:center; padding:30px 20px; font-size:13px; color:#6b7280; }}
-    footer a {{ color:#e84a27; text-decoration:none; }}
+    .img-wrap {{ position:relative; width:100%; background:#f8fafc; overflow:hidden; }}
+    .img-wrap img {{ width:100%; aspect-ratio:2/3; object-fit:cover; display:block; }}
+    .badge-float {{ position:absolute; top:12px; left:12px; color:#fff; font-size:11px; font-weight:800; padding:4px 11px; border-radius:999px; text-transform:uppercase; letter-spacing:0.4px; box-shadow:0 4px 10px rgba(0,0,0,0.2); }}
+    .meta {{ padding:16px; display:flex; flex-direction:column; flex:1; justify-content:space-between; gap:12px; }}
+    .meta h3 {{ margin:0; font-size:15.5px; line-height:1.4; color:#0f172a; font-weight:700; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; }}
+    .card-foot {{ padding-top:10px; border-top:1px solid #f1f5f9; }}
+    .shop-link {{ display:block; text-align:center; background:#fff7ed; color:#c2410c; border:1px solid #fed7aa; font-size:13.5px; font-weight:800; padding:9px 12px; border-radius:10px; transition:all 0.15s; }}
+    .card:hover .shop-link {{ background:#f97316; color:#fff; border-color:#f97316; }}
+    .empty-state {{ display:none; text-align:center; padding:48px 20px; color:#64748b; font-size:16px; }}
+    /* Dark Storefront Footer */
+    footer {{ background:#0f172a; color:#94a3b8; padding:36px 20px; text-align:center; font-size:13px; }}
+    .foot-inner {{ max-width:960px; margin:0 auto; }}
+    .foot-brand {{ color:#fff; font-weight:900; font-size:18px; margin-bottom:10px; }}
+    .foot-brand span {{ color:#fb923c; }}
+    .foot-links {{ margin:12px 0; display:flex; justify-content:center; flex-wrap:wrap; gap:16px; }}
+    footer a {{ color:#fb923c; text-decoration:none; font-weight:600; }}
+    footer a:hover {{ text-decoration:underline; }}
+    .disc-text {{ font-size:12px; color:#64748b; margin-top:12px; }}
   </style>
 </head>
 <body>
-  <header>
-    <h1>TopFindsUS</h1>
-    <p>Curated, Parent &amp; Pet Approved Everyday Essentials</p>
-  </header>
-  <nav class="tabs" aria-label="Product Categories">
+  <header class="navbar">
+    <div class="nav-main">
+      <a class="logo" href="index.html">TopFinds<span class="accent">US</span><span class="sub">CURATED</span></a>
+      <div class="search-box">
+        <input type="search" id="search-input" placeholder="Search kids essentials, pet gear, travel finds..." aria-label="Search products" />
+        <span class="s-icon">Search</span>
+      </div>
+    </div>
+    <nav class="nav-catbar" aria-label="Product Categories">
+      <div class="tabs">
 {chr(10).join(tabs)}
-  </nav>
+      </div>
+    </nav>
+  </header>
+
+  <section class="hero">
+    <div class="hero-inner">
+      <div>
+        <h1>Smart Everyday Finds, Curated for Real Life</h1>
+        <p>Handpicked parent-approved and pet-friendly essentials — tap any find to view full highlights and shop directly on Amazon.</p>
+      </div>
+      <div class="trust-row">
+        <div class="trust-pill">&#10003; Curated US Finds</div>
+        <div class="trust-pill">&#10003; Direct Amazon Links</div>
+        <div class="trust-pill">&#10003; Updated Daily</div>
+      </div>
+    </div>
+  </section>
+
+  <div class="section-bar">
+    <h2 id="section-title">Featured Finds</h2>
+    <span class="result-count" id="result-count">Showing {len(all_items[:48])} items</span>
+  </div>
+
   <main class="grid" id="product-grid">
 {chr(10).join(cards)}
   </main>
+  <div class="empty-state" id="empty-state">No matching finds yet. Try another keyword or switch category.</div>
+
   <footer>
-    <p>{html.escape(AFFILIATE_DISCLOSURE)}</p>
-    <p><a href="privacy.html">Privacy Policy &amp; Disclosure</a> &bull; <a href="feed_kids.xml">Kids RSS</a> &bull; <a href="feed_pets.xml">Pets RSS</a></p>
+    <div class="foot-inner">
+      <div class="foot-brand">TopFinds<span>US</span></div>
+      <div class="foot-links">
+        <a href="privacy.html">Privacy Policy &amp; Disclosure</a>
+        <a href="feed_kids.xml">Kids RSS Feed</a>
+        <a href="feed_pets.xml">Pets RSS Feed</a>
+      </div>
+      <p class="disc-text">{html.escape(AFFILIATE_DISCLOSURE)}</p>
+    </div>
   </footer>
+
   <script>
     const tabs = document.querySelectorAll('.tab');
-    const cards = document.querySelectorAll('#product-grid .card');
+    const cards = Array.from(document.querySelectorAll('#product-grid .card'));
+    const searchInput = document.getElementById('search-input');
+    const resultCount = document.getElementById('result-count');
+    const sectionTitle = document.getElementById('section-title');
+    const emptyState = document.getElementById('empty-state');
+    let activeCat = 'all';
+
+    function applyFilter() {{
+      const q = (searchInput.value || '').trim().toLowerCase();
+      let visible = 0;
+      cards.forEach(c => {{
+        const matchCat = (activeCat === 'all' || c.dataset.cat === activeCat);
+        const matchSearch = (!q || (c.dataset.search || '').includes(q));
+        if (matchCat && matchSearch) {{
+          c.classList.remove('hidden');
+          visible++;
+        }} else {{
+          c.classList.add('hidden');
+        }}
+      }});
+      resultCount.textContent = 'Showing ' + visible + (visible === 1 ? ' item' : ' items');
+      emptyState.style.display = visible === 0 ? 'block' : 'none';
+    }}
+
     tabs.forEach(btn => {{
       btn.addEventListener('click', () => {{
         tabs.forEach(t => t.classList.remove('active'));
         btn.classList.add('active');
-        const cat = btn.dataset.cat;
-        cards.forEach(c => {{
-          if (cat === 'all' || c.dataset.cat === cat) {{
-            c.classList.remove('hidden');
-          }} else {{
-            c.classList.add('hidden');
-          }}
-        }});
+        activeCat = btn.dataset.cat;
+        sectionTitle.textContent = activeCat === 'all' ? 'Featured Finds' : (activeCat.charAt(0).toUpperCase() + activeCat.slice(1) + ' Essentials');
+        applyFilter();
       }});
     }});
+
+    searchInput.addEventListener('input', applyFilter);
   </script>
 </body>
 </html>
