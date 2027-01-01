@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Daily Smart Finds USA - GitHub Pages + Pinterest RSS Auto-Publish Engine
+TopFindsUS - GitHub Pages + Pinterest RSS Auto-Publish Engine
 - Uses modern 1000x1500 Poster-Ad rendering & 3-Scene Logical LTX Video Ads from pinterest_automation.py
 - Publishes static product landing pages (p/<pin_uid>.html) with Amazon Affiliate button + #ad #affiliate disclosure
 - Updates feed_kids.xml & feed_pets.xml (valid RSS 2.0 + Media RSS for Pinterest Auto-Publish)
@@ -21,7 +21,7 @@ from typing import Any, Dict, List
 import pinterest_automation as pa
 
 ROOT = Path(__file__).resolve().parent
-SITE_URL = "https://amazpin116.github.io"
+SITE_URL = "https://amazpin116.github.io/topfindsus.github.io"
 PINTEREST_VERIFY_CODE = "b649fa74236e7bfa617d0930c5808686"
 PRODUCTS_FILE = ROOT / "products.json"
 STATE_FILE = ROOT / "state.json"
@@ -63,7 +63,7 @@ def render_product_page(prod: Dict[str, Any], pin_uid: str, poster_rel: str) -> 
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="p:domain_verify" content="{PINTEREST_VERIFY_CODE}"/>
-  <title>{title_esc} — Daily Smart Finds USA</title>
+  <title>{title_esc} — TopFindsUS</title>
   <meta name="description" content="{desc_esc}" />
   <meta property="og:title" content="{title_esc}" />
   <meta property="og:description" content="{desc_esc}" />
@@ -103,7 +103,7 @@ def render_product_page(prod: Dict[str, Any], pin_uid: str, poster_rel: str) -> 
 
 
 def write_rss_feed(board: str, items: List[Dict[str, Any]], out_file: Path) -> None:
-    board_title = f"Daily Smart Finds USA — {board}"
+    board_title = f"TopFindsUS — {board}"
     feed_url = f"{SITE_URL}/{out_file.name}"
     now_rfc = email.utils.format_datetime(dt.datetime.now(dt.timezone.utc))
 
@@ -133,7 +133,7 @@ def write_rss_feed(board: str, items: List[Dict[str, Any]], out_file: Path) -> N
     <title>{html.escape(board_title)}</title>
     <link>{SITE_URL}/</link>
     <atom:link href="{feed_url}" rel="self" type="application/rss+xml" />
-    <description>Curated {html.escape(board)} essentials and smart everyday finds from Daily Smart Finds USA. #ad #affiliate</description>
+    <description>Curated {html.escape(board)} essentials and smart everyday finds from TopFindsUS. #ad #affiliate</description>
     <language>en-us</language>
     <lastBuildDate>{now_rfc}</lastBuildDate>
 {chr(10).join(item_blocks)}
@@ -178,8 +178,8 @@ def write_index_html(rss_items: Dict[str, List[Dict[str, Any]]]) -> None:
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="p:domain_verify" content="{PINTEREST_VERIFY_CODE}"/>
-  <title>Daily Smart Finds USA — Kids &amp; Pets Essentials</title>
-  <meta name="description" content="Curated everyday Amazon finds for Kids and Pets by Daily Smart Finds USA." />
+  <title>TopFindsUS — Kids &amp; Pets Essentials</title>
+  <meta name="description" content="Curated everyday Amazon finds for Kids and Pets by TopFindsUS." />
   <style>
     body {{ margin:0; font-family: system-ui, -apple-system, sans-serif; background:#faf7f4; color:#1f2937; }}
     header {{ background:linear-gradient(135deg, #e84a27, #127452); color:#fff; padding:38px 20px 30px; text-align:center; }}
@@ -203,7 +203,7 @@ def write_index_html(rss_items: Dict[str, List[Dict[str, Any]]]) -> None:
 </head>
 <body>
   <header>
-    <h1>Daily Smart Finds USA</h1>
+    <h1>TopFindsUS</h1>
     <p>Curated, Parent &amp; Pet Approved Everyday Essentials</p>
   </header>
   <nav class="tabs" aria-label="Product Categories">
@@ -283,7 +283,7 @@ def publish_product(prod: Dict[str, Any], state: Dict[str, Any], today_str: str,
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Daily Smart Finds USA RSS Auto-Publisher")
+    parser = argparse.ArgumentParser(description="TopFindsUS RSS Auto-Publisher")
     parser.add_argument("--mode", choices=["init", "daily", "force"], default="daily")
     args = parser.parse_args()
 
