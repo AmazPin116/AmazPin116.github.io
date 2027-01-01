@@ -165,25 +165,12 @@ def get_theme(board: str) -> Dict[str, Any]:
 
 
 # ==============================================================================
-# VIRAL COMMERCIAL POSTER-AD ENGINE (4 AGENCY STYLES + AI REMBG CUTOUT)
+# VIRAL COMMERCIAL POSTER-AD ENGINE (4 AGENCY STYLES + SEAMLESS STUDIO SPOTLIGHT)
 # ==============================================================================
-from collections import deque
-
 try:
     import numpy as np
 except ImportError:
     np = None
-
-_REMBG_SESSION = None
-
-
-def _get_rembg_session():
-    global _REMBG_SESSION
-    if _REMBG_SESSION is None:
-        from rembg import new_session
-        _REMBG_SESSION = new_session("u2net")
-    return _REMBG_SESSION
-
 
 COMMERCIAL_PALETTES = {
     "Kids": [
@@ -197,7 +184,7 @@ COMMERCIAL_PALETTES = {
         {"dark": (78, 28, 66), "light": (252, 240, 246), "mid": (156, 52, 118), "accent": (226, 78, 112), "glow": (245, 152, 200), "text_on_light": (64, 22, 52), "text_on_dark": (255, 246, 252)},
     ],
     "Pets": [
-        # Deep Forest & Fresh Mint (Split / Glow)
+        # Deep Forest & Fresh Mint (Split Editorial)
         {"dark": (16, 74, 52), "light": (240, 250, 244), "mid": (38, 148, 98), "accent": (18, 116, 82), "glow": (122, 235, 168), "text_on_light": (16, 58, 42), "text_on_dark": (244, 255, 248)},
         # Warm Espresso & Oat Sand (Curved Studio)
         {"dark": (66, 44, 34), "light": (242, 234, 222), "mid": (132, 88, 62), "accent": (66, 44, 34), "glow": (235, 198, 154), "text_on_light": (52, 34, 26), "text_on_dark": (252, 246, 238)},
@@ -209,114 +196,127 @@ COMMERCIAL_PALETTES = {
 }
 
 
-def extract_product_cutout(img_path: Path, max_w: int, max_h: int) -> Tuple[Image.Image, bool]:
+def load_product_image(img_path: Path, max_w: int, max_h: int) -> Tuple[Image.Image, bool]:
     """
-    AI-powered floating cutout (NO white box):
-    1. Primary: Uses rembg (u2net AI segmentation) so white products like ChomChom Roller
-       stay 100% intact with zero holes or eaten edges.
-    2. Fallback: Strict pure-white border flood-fill if rembg is unavailable.
+    Loads the product photo cleanly without destructive cutout/removal.
+    Detects whether it is a white-studio Amazon photo (True) or a full lifestyle photo (False).
     """
-    im = Image.open(img_path).convert("RGBA")
+    im = Image.open(img_path).convert("RGB")
+    is_white_studio = False
 
-    # 1. Try AI segmentation via rembg
-    try:
-        from rembg import remove
-        session = _get_rembg_session()
-        cutout = remove(im, session=session).convert("RGBA")
-        # Clean stray faint pixels around edges
-        if np is not None:
-            arr = np.array(cutout)
-            alpha = arr[:, :, 3]
-            alpha = np.where(alpha < 18, 0, alpha).astype(np.uint8)
-            arr[:, :, 3] = alpha
-            cutout = Image.fromarray(arr, mode="RGBA")
-        bbox = cutout.getbbox()
-        if bbox:
-            cutout = cutout.crop(bbox)
-        cutout.thumbnail((max_w, max_h), Image.Resampling.LANCZOS)
-        return cutout, True
-    except Exception as e:
-        print(f"[Cutout] rembg unavailable ({e}), using strict border flood-fill fallback.")
-
-    # 2. Fallback: strict pure-white border flood-fill
     if np is not None:
         arr = np.array(im)
         h, w, _ = arr.shape
-        rgb = arr[:, :, :3].astype(np.int16)
-        corners = np.array([rgb[2, 2], rgb[2, w - 3], rgb[h - 3, 2], rgb[h - 3, w - 3]])
-        is_white_studio = float(corners.mean()) > 238.0 and float(corners.min()) > 225.0
-
-        if is_white_studio:
-            max_ch = rgb.max(axis=2)
-            min_ch = rgb.min(axis=2)
-            sat = max_ch - min_ch
-            bg_cand = (min_ch >= 248) & (sat <= 8)
-
-            visited = np.zeros((h, w), dtype=bool)
-            q = deque()
-            for x in range(w):
-                if bg_cand[0, x]:
-                    visited[0, x] = True
-                    q.append((0, x))
-                if bg_cand[h - 1, x]:
-                    visited[h - 1, x] = True
-                    q.append((h - 1, x))
-            for y in range(h):
-                if bg_cand[y, 0] and not visited[y, 0]:
-                    visited[y, 0] = True
-                    q.append((y, 0))
-                if bg_cand[y, w - 1] and not visited[y, w - 1]:
-                    visited[y, w - 1] = True
-                    q.append((y, w - 1))
-
-            while q:
-                cy, cx = q.popleft()
-                for ny, nx in ((cy - 1, cx), (cy + 1, cx), (cy, cx - 1), (cy, cx + 1)):
-                    if 0 <= ny < h and 0 <= nx < w and not visited[ny, nx] and bg_cand[ny, nx]:
-                        visited[ny, nx] = True
-                        q.append((ny, nx))
-
-            alpha = np.where(visited, 0, 255).astype(np.uint8)
-            alpha_img = Image.fromarray(alpha, mode="L").filter(ImageFilter.GaussianBlur(radius=0.8))
-            arr[:, :, 3] = np.array(alpha_img)
-            cutout = Image.fromarray(arr, mode="RGBA")
-            bbox = cutout.getbbox()
-            if bbox:
-                cutout = cutout.crop(bbox)
-            cutout.thumbnail((max_w, max_h), Image.Resampling.LANCZOS)
-            return cutout, True
+        corners = np.array([
+            arr[2, 2], arr[2, w - 3],
+            arr[h - 3, 2], arr[h - 3, w - 3],
+            arr[2, w // 2], arr[h - 3, w // 2],
+        ], dtype=np.float32)
+        if float(corners.mean()) > 235.0 and float(corners.min()) > 215.0:
+            is_white_studio = True
+            # Auto-trim excess empty white margin around the product so it fills the spotlight nicely
+            non_white = (arr < 246).any(axis=2)
+            ys, xs = np.where(non_white)
+            if len(xs) > 0 and len(ys) > 0:
+                pad = 14
+                x0 = max(0, int(xs.min()) - pad)
+                y0 = max(0, int(ys.min()) - pad)
+                x1 = min(w, int(xs.max()) + pad)
+                y1 = min(h, int(ys.max()) + pad)
+                im = im.crop((x0, y0, x1, y1))
 
     im.thumbnail((max_w, max_h), Image.Resampling.LANCZOS)
-    return im, False
+    return im, is_white_studio
 
 
-def paste_floating_product(canvas: Image.Image, prod: Image.Image, cx: int, cy: int, add_ground_shadow: bool = True) -> None:
-    """Pastes a floating AI-cutout product with realistic 3D contact shadow + soft silhouette drop shadow."""
+def paste_spotlight_product(
+    canvas: Image.Image,
+    prod_rgb: Image.Image,
+    is_white_studio: bool,
+    cx: int,
+    cy: int,
+) -> None:
+    """
+    Studio Spotlight Seamless Blend (100% Zero-Glitch):
+    - For white-studio Amazon photos: paints a lush, soft radial white studio spotlight
+      onto the colored poster background and blends the product seamlessly via multiply.
+      Result: NO hard rectangular white box, and ZERO eaten white handles/edges!
+    - For full lifestyle photos: renders a sleek rounded editorial card with soft glow & 3D shadow.
+    """
     W, H = canvas.size
-    pw, ph = prod.size
+    pw, ph = prod_rgb.size
     px = cx - pw // 2
     py = cy - ph // 2
 
-    if add_ground_shadow:
+    if is_white_studio and np is not None:
+        # 1. Paint a smooth radial studio spotlight directly onto the colored canvas
+        yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
+        rx = max(pw * 0.58, 280.0)
+        ry = max(ph * 0.58, 280.0)
+        dist = np.sqrt(((xx - cx) / rx) ** 2 + ((yy - cy) / ry) ** 2)
+
+        # Pure white core inside dist <= 0.72, smoothly feathering to 0.0 by dist == 1.38
+        spot_alpha = np.clip((1.38 - dist) / (1.38 - 0.72), 0.0, 1.0)
+        spot_alpha = (spot_alpha * spot_alpha * (3.0 - 2.0 * spot_alpha))  # smoothstep
+
+        spot_layer = np.zeros((H, W, 4), dtype=np.uint8)
+        spot_layer[:, :, :3] = 255
+        spot_layer[:, :, 3] = (spot_alpha * 255.0).astype(np.uint8)
+        canvas.alpha_composite(Image.fromarray(spot_layer, mode="RGBA"))
+
+        # 2. Subtle grounded studio floor shadow right below the product
         g_shadow = Image.new("RGBA", (W, H), (0, 0, 0, 0))
         gdraw = ImageDraw.Draw(g_shadow)
-        sw = int(pw * 0.72)
-        sh = max(34, int(ph * 0.085))
+        sw = int(pw * 0.76)
+        sh = max(28, int(ph * 0.07))
         gx0 = cx - sw // 2
         gy0 = py + ph - int(sh * 0.35)
-        gdraw.ellipse([gx0, gy0, gx0 + sw, gy0 + sh], fill=(0, 0, 0, 105))
-        g_shadow = g_shadow.filter(ImageFilter.GaussianBlur(radius=24))
+        gdraw.ellipse([gx0, gy0, gx0 + sw, gy0 + sh], fill=(0, 0, 0, 48))
+        g_shadow = g_shadow.filter(ImageFilter.GaussianBlur(radius=22))
         canvas.alpha_composite(g_shadow)
 
-    alpha_ch = prod.split()[3]
-    sil = Image.new("RGBA", prod.size, (0, 0, 0, 75))
-    sil.putalpha(alpha_ch.point(lambda p: int(p * 0.34)))
-    drop_layer = Image.new("RGBA", (W, H), (0, 0, 0, 0))
-    drop_layer.paste(sil, (px + 10, py + 22), sil)
-    drop_layer = drop_layer.filter(ImageFilter.GaussianBlur(radius=18))
-    canvas.alpha_composite(drop_layer)
+        # 3. Seamless multiply blend of the product onto the white spotlight
+        # Clamp very bright outer studio pixels (>= 249) to pure 255 so zero edge seam ever shows
+        p_arr = np.array(prod_rgb, dtype=np.float32)
+        bg_crop = np.array(canvas.crop((px, py, px + pw, py + ph)).convert("RGB"), dtype=np.float32)
 
-    canvas.alpha_composite(prod, (px, py))
+        # Gentle feather only on the extreme 10px border of the product rect to guarantee zero seam
+        hy_idx, hx_idx = np.mgrid[0:ph, 0:pw].astype(np.float32)
+        edge_dist = np.minimum(
+            np.minimum(hx_idx, (pw - 1) - hx_idx),
+            np.minimum(hy_idx, (ph - 1) - hy_idx),
+        )
+        border_w = np.clip(edge_dist / 10.0, 0.0, 1.0)[:, :, None]
+
+        # Pure white (255) multiplied with bg_crop leaves bg_crop untouched;
+        # product pixels on the pure-white spotlight core remain 100% original color!
+        near_white = (p_arr.min(axis=2) >= 249)
+        p_clean = p_arr.copy()
+        p_clean[near_white] = 255.0
+
+        mult = (bg_crop * (p_clean / 255.0))
+        blended = (mult * border_w + bg_crop * (1.0 - border_w)).clip(0, 255).astype(np.uint8)
+        canvas.paste(Image.fromarray(blended, mode="RGB").convert("RGBA"), (px, py))
+        return
+
+    # Lifestyle photo fallback (non-white background): sleek rounded editorial frame + 3D shadow
+    pad = 14
+    card_w, card_h = pw + pad * 2, ph + pad * 2
+    cx0, cy0 = cx - card_w // 2, cy - card_h // 2
+
+    sh = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+    ImageDraw.Draw(sh).rounded_rectangle(
+        [cx0, cy0 + 14, cx0 + card_w, cy0 + card_h + 14], radius=34, fill=(0, 0, 0, 90)
+    )
+    sh = sh.filter(ImageFilter.GaussianBlur(radius=20))
+    canvas.alpha_composite(sh)
+
+    frame = Image.new("RGBA", (card_w, card_h), (0, 0, 0, 0))
+    ImageDraw.Draw(frame).rounded_rectangle([0, 0, card_w - 1, card_h - 1], radius=32, fill=(255, 255, 255, 245))
+    mask = Image.new("L", (pw, ph), 0)
+    ImageDraw.Draw(mask).rounded_rectangle([0, 0, pw, ph], radius=22, fill=255)
+    frame.paste(prod_rgb.convert("RGBA"), (pad, pad), mask)
+    canvas.alpha_composite(frame, (cx0, cy0))
 
 
 def make_radial_glow_bg(W: int, H: int, center_rgb: Tuple[int, int, int], edge_rgb: Tuple[int, int, int], cy_ratio: float = 0.48) -> Image.Image:
@@ -397,7 +397,7 @@ def fit_font(draw: ImageDraw.ImageDraw, text: str, max_w: int, start_size: int, 
 def render_pin_image(product: Dict[str, Any], out_path: Path) -> Path:
     """
     Renders a bold, agency-grade 1000x1500 (2:3) Commercial Product Poster Ad:
-    - Uses AI rembg floating cutout + 3D shadow (NO white box, NO eaten white edges)
+    - Uses Studio Spotlight Seamless Blend (NO white box, ZERO eaten pixels on white products!)
     - Rotates across 4 modern styles: SPLIT_EDITORIAL, CURVED_STUDIO, RADIAL_GLOW, DARK_LUXE
     - No awkward watermarks, generous text padding, and readable #ad #affiliate pill
     """
@@ -419,9 +419,9 @@ def render_pin_image(product: Dict[str, Any], out_path: Path) -> Path:
     style_idx = seed_num % 4
 
     img_path = ROOT / product.get("image_file", "")
-    prod_cutout = None
+    prod_rgb, is_white_studio = (None, False)
     if img_path.exists() and img_path.is_file():
-        prod_cutout, _ = extract_product_cutout(img_path, max_w=760, max_h=680)
+        prod_rgb, is_white_studio = load_product_image(img_path, max_w=680, max_h=600)
 
     hook = (product.get("hook") or product.get("title", "Smart Daily Find")).upper().strip("!")
     features = product.get("features") or ["Parent & Pet Approved", "Daily Smart Essential", "Great Gift Idea"]
@@ -463,8 +463,8 @@ def render_pin_image(product: Dict[str, Any], out_path: Path) -> Path:
         draw.text((W // 4, 252), sub_l, fill=(255, 240, 228), font=f_sub, anchor="mm")
         draw.text((3 * W // 4, 252), sub_r, fill=pal["dark"], font=f_sub, anchor="mm")
 
-        if prod_cutout is not None:
-            paste_floating_product(canvas, prod_cutout, W // 2, 680, add_ground_shadow=True)
+        if prod_rgb is not None:
+            paste_spotlight_product(canvas, prod_rgb, is_white_studio, W // 2, 675)
 
         strip = Image.new("RGBA", (W, H), (0, 0, 0, 0))
         ImageDraw.Draw(strip).rounded_rectangle([64, 1068, W - 64, 1254], radius=28, fill=(255, 255, 255, 242))
@@ -508,10 +508,8 @@ def render_pin_image(product: Dict[str, Any], out_path: Path) -> Path:
             draw.text((62, sy), ln, fill=pal["light"], font=f_stack, anchor="lm")
             sy += int(f_stack.size * 1.08)
 
-        if prod_cutout is not None:
-            p_sized = prod_cutout.copy()
-            p_sized.thumbnail((720, 660), Image.Resampling.LANCZOS)
-            paste_floating_product(canvas, p_sized, 540, 695, add_ground_shadow=True)
+        if prod_rgb is not None:
+            paste_spotlight_product(canvas, prod_rgb, is_white_studio, W // 2, 685)
 
         draw = ImageDraw.Draw(canvas)
         fy = 1105
@@ -535,11 +533,6 @@ def render_pin_image(product: Dict[str, Any], out_path: Path) -> Path:
         canvas = make_radial_glow_bg(W, H, pal["glow"], pal["dark"], cy_ratio=0.45)
         draw_studio_sparkles(canvas, (255, 255, 255), seed_num + 23, count=28)
 
-        halo = Image.new("RGBA", (W, H), (0, 0, 0, 0))
-        ImageDraw.Draw(halo).ellipse([170, 320, 830, 980], fill=(255, 255, 255, 85))
-        halo = halo.filter(ImageFilter.GaussianBlur(radius=55))
-        canvas.alpha_composite(halo)
-
         draw = ImageDraw.Draw(canvas)
         badge = f"TOPFINDSUS  •  {board.upper()} FAVORITE"
         fb = get_font(23, bold=True)
@@ -557,8 +550,8 @@ def render_pin_image(product: Dict[str, Any], out_path: Path) -> Path:
             draw.text((W // 2, hy), ln, fill=(255, 255, 255), font=f_h, anchor="mm")
             hy += 76
 
-        if prod_cutout is not None:
-            paste_floating_product(canvas, prod_cutout, W // 2, 665, add_ground_shadow=True)
+        if prod_rgb is not None:
+            paste_spotlight_product(canvas, prod_rgb, is_white_studio, W // 2, 660)
 
         glass = Image.new("RGBA", (W, H), (0, 0, 0, 0))
         ImageDraw.Draw(glass).rounded_rectangle([68, 1040, W - 68, 1272], radius=32, fill=(14, 18, 22, 165), outline=(255, 255, 255, 70), width=2)
@@ -586,16 +579,9 @@ def render_pin_image(product: Dict[str, Any], out_path: Path) -> Path:
         canvas = make_radial_glow_bg(W, H, pal["mid"], deep_edge, cy_ratio=0.46)
         draw_studio_sparkles(canvas, pal["glow"], seed_num + 37, count=22)
 
-        # Clean studio spotlight & subtle double ring behind product (zero awkward watermark)
-        halo = Image.new("RGBA", (W, H), (0, 0, 0, 0))
-        ImageDraw.Draw(halo).ellipse([210, 370, 790, 950], fill=(pal["glow"][0], pal["glow"][1], pal["glow"][2], 58))
-        halo = halo.filter(ImageFilter.GaussianBlur(radius=45))
-        canvas.alpha_composite(halo)
-
         ring = Image.new("RGBA", (W, H), (0, 0, 0, 0))
         rdraw = ImageDraw.Draw(ring)
-        rdraw.ellipse([185, 350, 815, 980], outline=(pal["glow"][0], pal["glow"][1], pal["glow"][2], 105), width=4)
-        rdraw.ellipse([215, 380, 785, 950], outline=(255, 255, 255, 55), width=2)
+        rdraw.ellipse([160, 325, 840, 1005], outline=(pal["glow"][0], pal["glow"][1], pal["glow"][2], 95), width=4)
         canvas.alpha_composite(ring)
 
         draw = ImageDraw.Draw(canvas)
@@ -610,8 +596,8 @@ def render_pin_image(product: Dict[str, Any], out_path: Path) -> Path:
             draw.text((W // 2, hy), ln, fill=(255, 255, 255), font=f_h, anchor="mm")
             hy += 74
 
-        if prod_cutout is not None:
-            paste_floating_product(canvas, prod_cutout, W // 2, 665, add_ground_shadow=True)
+        if prod_rgb is not None:
+            paste_spotlight_product(canvas, prod_rgb, is_white_studio, W // 2, 665)
 
         draw = ImageDraw.Draw(canvas)
         t_lines = textwrap.wrap(short_title, width=42)[:2]
